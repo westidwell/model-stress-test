@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model Stress Test</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Model Stress Test</h1>
+      <p class="sub">Which model and effort level gets the most useful work per dollar?</p>
+    </div>
+    <div class="pills" id="pills"></div>
+  </header>
+
+  <div id="demo-banner" class="banner demo" hidden>
+    <strong>Demo data.</strong> These numbers are made up so you can try the buttons. They say nothing about the real models.
+  </div>
+  <div id="notice" class="banner warn" hidden></div>
+
+  <main class="layout">
+    <aside class="side">
+      <section class="card" id="key-card">
+        <h2>1. API key</h2>
+        <div id="key-body"></div>
+      </section>
+
+      <section class="card">
+        <h2>2. Pick what to test</h2>
+        <div id="matrix-body"></div>
+      </section>
+
+      <section class="card">
+        <h2>3. Run</h2>
+        <div id="run-body"></div>
+      </section>
+
+      <section class="card">
+        <h2>Switches</h2>
+        <p class="hint">Each switch also lives in <code>config/features.json</code>. Flip it here or there.</p>
+        <div id="switch-body"></div>
+      </section>
+    </aside>
+
+    <section class="main">
+      <div class="card" id="session-bar"></div>
+      <div id="tiles" class="tiles"></div>
+      <div class="card" id="chart-card" hidden>
+        <div class="card-head">
+          <div>
+            <h2>Cost per passing item</h2>
+            <p class="hint">Total spent on a setup, divided by the checklist items it got right. Shorter bar is better. The thin line shows the cheapest and dearest single run.</p>
+          </div>
+        </div>
+        <div id="chart"></div>
+        <div id="chart-meter-wrap" hidden>
+          <h3>Percent of plan per passing item</h3>
+          <p class="hint">Plan meter movement divided by items passed. Shorter bar is better.</p>
+          <div id="chart-meter"></div>
+        </div>
+      </div>
+      <div class="card" id="results-card" hidden>
+        <h2>Results by setup</h2>
+        <p class="hint">Each cell shows the middle run, with the lowest and highest run underneath.</p>
+        <div class="scroll"><table id="results"></table></div>
+      </div>
+      <div class="card" id="runs-card" hidden>
+        <h2>Every run</h2>
+        <div id="runs"></div>
+      </div>
+      <div class="card" id="empty-card">
+        <h2>No results yet</h2>
+        <p class="hint">Paste your API key, check the list of setups, and press Start. Results show up here as each run finishes.</p>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Usage log</h2>
+            <p class="hint">Counts of how this tool gets used, kept in a file on this computer only. Nothing is sent anywhere.</p>
+          </div>
+          <button class="btn ghost" id="usage-refresh" data-track="usage-refresh">Refresh</button>
+        </div>
+        <div id="usage"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+  <div id="modal" class="modal" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

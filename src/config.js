@@ -1,0 +1,122 @@
+// Reads and writes the files in config/, the saved API key, and the task files.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const ROOT = path.join(here, "..");
+export const CONFIG_DIR = process.env.MST_CONFIG_DIR || path.join(ROOT, "config");
+export const DATA_DIR = process.env.MST_DATA_DIR || path.join(ROOT, "data");
+export const FIXTURE_DIR = path.join(ROOT, "tests", "fixtures");
+export const ENV_FILE = process.env.MST_ENV_FILE || path.join(ROOT, ".env.local");
+
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+export const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
+
+// The switches. `locked` ones show in the dashboard but cannot be turned off.
+export const FEATURE_LIST = [
+  { key: "runMatrix", label: "Run matrix", help: "Test several model and effort setups in one go. Off: only the first row runs." },
+  { key: "apiMode", label: "API mode", help: "Pay-per-token runs with exact token counts from the API." },
+  { key: "meterMode", label: "Meter mode", help: "Runs on your Claude plan and reads the plan usage meter." },
+  { key: "autoScoring", label: "Auto-scoring", help: "Grade each answer against the answer key. Off: type the score yourself." },
+  { key: "costChart", label: "Cost-per-passing-item chart", help: "Show the bar chart." },
+  { key: "export", label: "CSV and JSON export", help: "Show the download buttons." },
+  { key: "demoMode", label: "Demo mode", help: "Adds a practice mode with made-up numbers. Costs nothing. Never mix with real results." },
+  { key: "usageTracking", label: "Usage tracking (local only)", help: "Logs opens, runs and switch changes to a file on this computer. Nothing is sent anywhere.", locked: true },
+];
+
+const DEFAULT_FEATURES = {
+  runMatrix: true, runsPerSetup: 3, apiMode: true, meterMode: true, autoScoring: true,
+  costChart: true, export: true, demoMode: false, meterGuardPct: 95, usageTracking: true,
+  pro: { enabled: false, features: {} },
+};
+
+function readJson(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+}
+function writeJson(file, obj) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(obj, null, 2) + "\n");
+}
+
+export function normalizeFeatures(raw) {
+  const f = { ...DEFAULT_FEATURES, ...(raw || {}) };
+  for (const { key } of FEATURE_LIST) f[key] = Boolean(f[key]);
+  f.usageTracking = true; // always on, by design
+  const n = Math.round(Number(f.runsPerSetup));
+  f.runsPerSetup = Number.isFinite(n) ? Math.min(5, Math.max(1, n)) : 3;
+  const g = Number(f.meterGuardPct);
+  f.meterGuardPct = Number.isFinite(g) ? Math.min(100, Math.max(0, g)) : 95;
+  // Pro is a placeholder. It stays off no matter what the file says.
+  f.pro = { ...(raw?.pro || {}), enabled: false, features: raw?.pro?.features || {} };
+  return f;
+}
+
+const featuresFile = () => path.join(CONFIG_DIR, "features.json");
+const matrixFile = () => path.join(CONFIG_DIR, "matrix.json");
+
+export function loadFeatures() { return normalizeFeatures(readJson(featuresFile(), {})); }
+
+export function saveFeatures(patch) {
+  const raw = readJson(featuresFile(), {});
+  const allowed = [...FEATURE_LIST.filter((f) => !f.locked).map((f) => f.key), "runsPerSetup", "meterGuardPct"];
+  for (const k of allowed) if (k in patch) raw[k] = patch[k];
+  const next = normalizeFeatures(raw);
+  writeJson(featuresFile(), { ...raw, ...next });
+  return next;
+}
+
+export function normalizeMatrix(raw) {
+  const rows = Array.isArray(raw?.rows) ? raw.rows : [];
+  return rows
+    .filter((r) => r && typeof r.model === "string" && r.model.trim())
+    .map((r) => ({
+      model: r.model.trim().slice(0, 100),
+      effort: EFFORTS.includes(r.effort) ? r.effort : "medium",
+      enabled: r.enabled !== false,
+    }))
+    .slice(0, 24);
+}
+export function loadMatrix() { return normalizeMatrix(readJson(matrixFile(), { rows: [] })); }
+export function saveMatrix(rows) {
+  const raw = readJson(matrixFile(), {});
+  const next = normalizeMatrix({ rows });
+  writeJson(matrixFile(), { ...raw, rows: next });
+  return next;
+}
+
+export function loadPrices() { return readJson(path.join(CONFIG_DIR, "prices.json"), { models: {} }); }
+
+// ---- API key: environment variable first, then the local .env.local file ----
+function readEnvFile() {
+  try {
+    const m = fs.readFileSync(ENV_FILE, "utf8").match(/^\s*ANTHROPIC_API_KEY\s*=\s*(.+?)\s*$/m);
+    return m ? m[1].replace(/^["']|["']$/g, "") : "";
+  } catch { return ""; }
+}
+export function getApiKey() {
+  if (process.env.ANTHROPIC_API_KEY) return { key: process.env.ANTHROPIC_API_KEY, source: "environment variable" };
+  const k = readEnvFile();
+  return k ? { key: k, source: ".env.local file" } : { key: "", source: null };
+}
+export function keyStatus() {
+  const { key, source } = getApiKey();
+  return { set: Boolean(key), source, hint: key ? `…${key.slice(-4)}` : null };
+}
+export function saveApiKey(key) {
+  const k = String(key || "").trim();
+  if (!/^[\w-]{20,300}$/.test(k)) throw new Error("That does not look like an API key. It should be one long string starting with sk-ant-.");
+  fs.writeFileSync(ENV_FILE, `ANTHROPIC_API_KEY=${k}\n`, { mode: 0o600 });
+}
+export function clearApiKey() { try { fs.unlinkSync(ENV_FILE); } catch { /* nothing to remove */ } }
+
+// ---- The task: prompt text with the CSV dropped in, plus the answer key ----
+export function loadTask() {
+  const csv = fs.readFileSync(path.join(FIXTURE_DIR, "door_schedule.csv"), "utf8").trim();
+  const template = fs.readFileSync(path.join(FIXTURE_DIR, "task_prompt.md"), "utf8");
+  const prompt = template.replace("{{CSV}}", csv);
+  const answerKey = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, "answer_key.json"), "utf8"));
+  const hash = crypto.createHash("sha256").update(prompt).digest("hex").slice(0, 12);
+  return { name: "Synthetic door schedule (40 openings)", prompt, answerKey, hash };
+}

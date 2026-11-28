@@ -1,0 +1,61 @@
+{
+  "_help": "Prices in US dollars per one million tokens. Update these when Anthropic changes prices, and change pulled_on to the day you checked.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "currency": "USD",
+  "models": {
+    "claude-haiku-5-5": {
+      "label": "Haiku 5.5",
+      "pulled_on": "2026-11-27",
+      "input_per_mtok": 0.10,
+      "output_per_mtok": 0.50,
+      "cache_write_5m_per_mtok": 0.125,
+      "cache_write_1h_per_mtok": 0.20,
+      "cache_read_per_mtok": 0.01,
+      "long_prompt": {
+        "_help": "Haiku 5.5 costs more when one prompt is over 100,000 tokens.",
+        "over_prompt_tokens": 100000,
+        "input_per_mtok": 0.50,
+        "output_per_mtok": 2.50,
+        "cache_write_5m_per_mtok": 0.625,
+        "cache_write_1h_per_mtok": 1.00,
+        "cache_read_per_mtok": 0.05
+      }
+    },
+    "claude-sonnet-5-5": {
+      "label": "Sonnet 5.5",
+      "pulled_on": "2026-11-27",
+      "input_per_mtok": 2.00,
+      "output_per_mtok": 10.00,
+      "cache_write_5m_per_mtok": 2.50,
+      "cache_write_1h_per_mtok": 4.00,
+      "cache_read_per_mtok": 0.10
+    },
+    "claude-opus-5-5": {
+      "label": "Opus 5.5",
+      "pulled_on": "2026-11-27",
+      "input_per_mtok": 4.00,
+      "output_per_mtok": 20.00,
+      "cache_write_5m_per_mtok": 5.00,
+      "cache_write_1h_per_mtok": 8.00,
+      "cache_read_per_mtok": 0.20
+    },
+    "claude-fable-5-2": {
+      "label": "Fable 5.2",
+      "pulled_on": "2026-11-27",
+      "input_per_mtok": 8.00,
+      "output_per_mtok": 40.00,
+      "cache_write_5m_per_mtok": 10.00,
+      "cache_write_1h_per_mtok": 16.00,
+      "cache_read_per_mtok": 0.20
+    },
+    "claude-haiku-4-5": {
+      "label": "Haiku 4.5 (older)",
+      "pulled_on": "2026-11-27",
+      "input_per_mtok": 1.00,
+      "output_per_mtok": 5.00,
+      "cache_write_5m_per_mtok": 1.25,
+      "cache_write_1h_per_mtok": 2.00,
+      "cache_read_per_mtok": 0.10
+    }
+  }
+}

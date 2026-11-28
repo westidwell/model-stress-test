@@ -1,0 +1,23 @@
+{
+  "_help": "Every switch here also appears in the dashboard. true = on, false = off. Edit this file or flip the switch in the browser; both do the same thing.",
+  "runMatrix": true,
+  "runsPerSetup": 3,
+  "apiMode": true,
+  "meterMode": true,
+  "autoScoring": true,
+  "costChart": true,
+  "export": true,
+  "demoMode": false,
+  "meterGuardPct": 95,
+  "_meterGuardHelp": "Meter mode stops by itself when your plan meter is at or above this percent, so a test can't push you into paid overage. 0 turns the guard off.",
+  "usageTracking": true,
+  "pro": {
+    "_help": "Placeholder only. Nothing here is built. Paid features can be added later as flags in this block.",
+    "enabled": false,
+    "features": {
+      "scheduledRuns": false,
+      "teamSharing": false,
+      "customTasks": false
+    }
+  }
+}

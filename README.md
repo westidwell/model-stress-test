@@ -1,0 +1,157 @@
+# Model Stress Test
+
+Which Claude model and effort level gets the most useful work per dollar, and per percent of your plan?
+
+This tool gives the same fixed task to every setup you pick, grades each answer against an answer key, and shows what each correct result cost. It runs on your own computer and opens in your browser. It is free and open source (MIT).
+
+![Dashboard](docs/dashboard.png)
+
+## Why it works this way
+
+It does not run each model for a fixed amount of time. A time window measures speed, not cost. A model that thinks harder burns more tokens in the same minute and looks worse on a meter even when its answer is better. So every setup gets the same job, and the score that matters is **cost per passing item**: money spent divided by things it got right. Cheap but wrong is not a win.
+
+## Set up (three steps)
+
+You need [Node.js](https://nodejs.org) 18 or newer. Install it first if you don't have it.
+
+**1. Install.** Download this repo (green Code button, then Download ZIP), unzip it, and double-click `Start.cmd` on Windows. The first time, it installs what it needs and then starts. On Mac or Linux, run:
+
+```
+./start.sh
+```
+
+**2. Paste your API key.** The dashboard opens in your browser. Paste your Anthropic API key in box 1 and press Save. The key is written to a file called `.env.local` on your computer. That file is on the ignore list, so it never gets uploaded to GitHub.
+
+**3. Press Start test.** Everything after this is buttons.
+
+If the browser doesn't open by itself, go to the address shown in the black window, usually `http://localhost:4173`.
+
+## How to run a test
+
+1. **Pick what to test.** Box 2 lists the setups. One row is a model plus an effort level (low, medium, high, xhigh, max). Tick or untick rows, change them, or add your own. The default list is six setups, including Haiku at max and Opus at medium.
+2. **Pick runs per setup.** Default is 3. One run is too noisy to trust, so the tool repeats each setup and shows the middle, lowest, and highest result.
+3. **Pick a mode** (below) and press **Start test**.
+
+### The modes
+
+| Mode | What it does | What it needs |
+|---|---|---|
+| **API** | Sends the task to the Claude API. Token counts come straight back from the API, so dollar figures are exact. You pay per token. | An API key |
+| **Meter** | Runs the task on your Claude plan through Claude Code, and reads how far your plan usage meter moved. | Claude Code installed and signed in to your plan |
+| **Demo** | Made-up numbers so you can try the buttons. Costs nothing. Off by default. | Nothing |
+
+### About Meter mode
+
+Claude Code reports your plan usage percent after every request, so the tool reads the meter by itself. A few honest limits:
+
+- **The meter moves in whole percents.** One small run usually doesn't move it. When the meter moves during a test, the tool spreads that movement across the setups by their dollar value and labels those numbers "estimated". When it doesn't move at all, you still get token counts and a dollar value for every run.
+- **The dollar figure in Meter mode is not a bill.** It is what the same tokens would cost at API list prices. It is a fair way to compare setups on a plan.
+- **Other Claude use moves the same meter.** Don't use Claude for anything else while a meter test runs, or the reading is muddied.
+- **The meter guard.** Meter mode stops by itself when your meter is at or above 95%, so a test can't push you into paid overage. You can change that number or set it to 0 to turn it off.
+- **Typing it in.** If the tool can't read the meter, it asks you to type the percent from the Claude app (Settings, then Usage). You can also pick "I will type the meter percent".
+- **By hand.** No Claude Code? Open "Or run one by hand", copy the task, run it in the Claude app, and paste the answer back with your before and after percents. The tool grades it. Token counts aren't known that way, so there is no dollar cost.
+
+## How to read the dashboard
+
+- **Best value so far.** The setup with the lowest cost per passing item.
+- **Spent on this test.** Total dollars across all runs.
+- **Checklist items passed.** Each run is graded on 10 pass/fail checks, so 18 runs have 180 possible.
+- **Math check.** The tool re-adds every run's cost straight from the raw token counts, on a separate path from the one the dashboard uses. If the two are more than 1% apart, this turns red. Don't trust results while it's red.
+- **Cost per passing item chart.** One bar per setup. Shorter is better. The thin line is the cheapest and dearest single run.
+- **Results by setup.** Each cell shows the middle run with the lowest and highest underneath.
+- **Every run.** Open a setup to see each run's tokens, cost, time, and which of the 10 checks it passed. "View answer" shows exactly what the model wrote.
+- **Notes.** Flags such as "effort not supported". If a model won't accept an effort setting, the tool runs it at its default, marks the row, and keeps going.
+
+## The test
+
+The task is a made-up door schedule: 40 invented openings in `tests/fixtures/door_schedule.csv`. The model has to summarize it into four tables grouped by fire rating and hardware set, with counts and totals. The correct numbers are in `tests/fixtures/answer_key.json`.
+
+The 10 checks:
+
+1. All four tables are present with the required columns
+2. Table 1 lists exactly the right groups
+3. Table 1 opening counts are all right
+4. Table 1 leaf totals are all right
+5. Table 1 hardware cost totals are all right
+6. Table 2 (by fire rating) is fully right
+7. Table 3 (by hardware set) is fully right
+8. Grand total: openings
+9. Grand total: leaves
+10. Grand total: hardware cost
+
+The grader forgives formatting (dollar signs, commas, bold, upper or lower case). It does not forgive wrong numbers.
+
+All test data is synthetic. It is generated by `scripts/make_fixtures.js` from a fixed random seed. No real project or company data is in this repo.
+
+## The cost math
+
+```
+cost per run          = (input tokens × input price + output tokens × output price) ÷ 1,000,000
+cost per passing item = total cost of all runs for a setup ÷ total checks passed across those runs
+plan % per passing item = plan meter movement ÷ checks passed
+```
+
+Thinking tokens are part of the output token count and are billed at the output price. Effort changes how many tokens a model produces, not the price per token, so the cost gap between effort levels comes from token count.
+
+Prices are in `config/prices.json`, not in the code. Each one carries the date it was checked against [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing). When prices change, edit that file and update the date. Every saved test keeps a copy of the prices it used.
+
+## Switches
+
+Every feature has an on/off switch. Each one works in the dashboard and in `config/features.json`. Change either and the other follows.
+
+| Feature | Default | Where |
+|---|---|---|
+| Run matrix | On | Dashboard, `config/features.json`. The rows live in `config/matrix.json` |
+| Runs per setup (1 to 5) | 3 | Dashboard, `config/features.json` |
+| API mode | On | Dashboard, `config/features.json` |
+| Meter mode | On | Dashboard, `config/features.json` |
+| Auto-scoring | On | Dashboard, `config/features.json`. Off lets you type scores yourself |
+| Cost-per-passing-item chart | On | Dashboard, `config/features.json` |
+| CSV and JSON export | On | Dashboard, `config/features.json` |
+| Demo mode | Off | Dashboard, `config/features.json` |
+| Meter guard percent | 95 | Dashboard, `config/features.json` |
+| Pro features | Off | Placeholder only. Nothing is built. Stays off |
+| Usage tracking | Always on | Cannot be turned off |
+
+## Usage tracking is local only
+
+The tool logs its own opens, tests started, switch changes, exports, and button clicks to `data/usage_log.jsonl` on your computer. Nothing is sent anywhere. The tool makes no network calls except the model requests you start. A click heatmap view is not built yet; the click positions are already being logged for it.
+
+## Where things are saved
+
+| What | Where | Uploaded to GitHub? |
+|---|---|---|
+| Your API key | `.env.local` | No |
+| Test results | `data/sessions/` | No |
+| Usage log | `data/usage_log.jsonl` | No |
+| Settings | `config/` | Yes (no secrets in them) |
+
+Use **Export CSV** or **Export JSON** to take results elsewhere. The key is never part of an export.
+
+## Checks you can run
+
+```
+npm test
+```
+Runs the automated checks: answer key, grader, cost math, every switch, a full run end to end, export, and a model that rejects the effort setting.
+
+```
+npm run reconcile
+```
+Re-adds the cost of every saved test from raw token counts and compares it with the dashboard total. Fails if any is more than 1% off.
+
+```
+npm run scan
+```
+Looks through every file that would be uploaded for anything that looks like an API key. To also check for private words (a company name, a client), list them one per line in `config/private_terms.local.txt`. That file stays on your computer.
+
+## Limits to know about
+
+- The default task is fairly easy. If every setup scores 10 of 10, the comparison comes down to cost alone, which is still the answer to "what's the cheapest setup that gets it right". A harder task would separate the models more.
+- Three runs give a range, not a guarantee. Results swing between sessions.
+- Meter mode on Windows has not been tested yet by the author. API mode and Meter mode were checked on Linux.
+- A model that declines or fails is recorded as a failed run. The tool never quietly swaps in a different model, because that would make the comparison meaningless.
+
+## License
+
+MIT. See `LICENSE`.

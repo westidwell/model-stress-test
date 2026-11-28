@@ -1,0 +1,98 @@
+# Build log
+
+Decisions are written here when they are made: what was decided, why, and what was rejected.
+
+## Agent runs and effort levels
+
+| When (UTC) | Agent | Effort | What it did |
+|---|---|---|---|
+| 2026-11-28 02:06 | Claude Opus 5.5 | default | Read the spec, asked setup question 1. The session started on Opus because Fable could not be selected from inside the session. |
+| 2026-11-28 02:14 onward | Claude Fable 5.2 | high | The whole build, after the owner switched the session to Fable. No sub-agents were used. No step-up to xhigh was needed (see Milestone checks). |
+
+## Answers to the open questions
+
+Owner said "both" to question 1, then "use defaults" for the rest.
+
+1. Measurement mode at launch: **both** API mode and Meter mode.
+2. Repo name: **model-stress-test**.
+3. License: **MIT**.
+4. Test task: **synthetic door schedule**.
+
+## Decisions
+
+**1. Meter mode reads the plan meter automatically.**
+The spec said code can't read the plan meter and the owner would type it. The owner pushed back. Checked: Claude Code, run headless (`claude -p --output-format stream-json`), emits a `rate_limit_event` after each request with `utilization` for the plan window. Verified live on 2026-11-27 with real readings. So Meter mode runs each test through Claude Code and reads the meter itself.
+Rejected: an undocumented usage web endpoint that needs the stored login token (fragile, and touches credentials). Kept as fallbacks: typing the percent in, and a paste-by-hand run, which is the spec's original Meter mode.
+
+**2. The meter reads in whole percents, so small runs show 0.**
+Observed: `utilization` comes back as 0.97, 0.98, and so on. One short run doesn't move it. Decision: record the before and after reading for every run; when the meter moves during a session, spread that movement across setups by dollar value and label it "estimated"; always show token counts and the list-price dollar value as well.
+Rejected: repeating each setup until the meter ticks (could burn a lot of plan for one number).
+
+**3. Meter guard, default 95%.**
+Not in the spec. Added because a meter test on a nearly used-up plan can tip into paid overage. Meter mode refuses to start, or stops, when the reading is at or above the guard. Adjustable; 0 turns it off. Verified live: with the meter at 99% the run stopped before spending anything.
+
+**4. Node.js, with one dependency: Anthropic's official SDK.**
+Why: one install step, a start file to double-click, and the SDK is the supported way to call the API. The dashboard is plain HTML, CSS and JavaScript with no build step and no CDN, so it works offline.
+Rejected: Python (a second runtime to install on Windows), a zero-dependency raw-HTTP client (the official SDK handles retries, streaming and typed errors), React or a chart library (not needed for one page and one bar chart).
+
+**5. Existing tools searched before building (GitHub, 2026-11-27).**
+Found: Claude Code usage monitors (Claude-Code-Usage-Monitor, codeburn, toktrack, CodexBar, claude-hud), local cost-tracking proxies (tokview, inferock-bench), price registries (LiteLLM's `model_prices_and_context_window.json`, modelfax), and eval frameworks such as promptfoo.
+None runs the same fixed task across model and effort setups and reports cost per passing item. The monitors report usage after the fact; the eval frameworks are much larger than this job and need config files a non-coder would not write.
+Reused as ideas, no code copied: prices in a dated JSON file (LiteLLM), and reading usage from Claude Code's own output (the monitors).
+
+**6. Effort setting.**
+Per Anthropic's docs, effort is sent as `output_config: { effort }` and accepts low, medium, high, xhigh, max. All four models in the default matrix accept it, including Haiku 5.5 (default medium). The tool still does not assume: if the API rejects a request that carried an effort setting, it retries once without it. If that works, the row is marked "effort not supported" and the run counts at the model's default. If it fails again, the real error is shown. No error-message text matching is used.
+
+**7. Thinking tokens.**
+Confirmed from live responses: `usage.output_tokens` includes thinking tokens, and the breakdown is in `usage.output_tokens_details.thinking_tokens`. A real Haiku 5.5 medium run showed 4,213 output tokens, 3,500 of them thinking. Cost uses `output_tokens`, so thinking is billed once, at the output price.
+
+**8. Prices.**
+Pulled from Anthropic's pricing page on 2026-11-27 and stamped in `config/prices.json`: Haiku 5.5 $0.10 / $0.50 (up to 100,000 prompt tokens; $0.50 / $2.50 above), Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20, Fable 5.2 $8 / $40. The spec's starting Haiku price was right. Cache prices are in the file too, because Claude Code caches its own setup text in Meter mode. Each saved session keeps a copy of the prices it used, so old results don't change when the file is edited.
+
+**9. No automatic fallback to another model.**
+Anthropic's guidance for these models is to turn on server-side fallbacks so a declined request is answered by another model. Left off on purpose: in a benchmark, a different model answering would be counted under the wrong name. A declined run is recorded as failed.
+
+**10. Scoring.**
+Ten pass/fail checks against the answer key. The model is asked for four markdown tables with fixed headers so the grader can read them. The grader forgives formatting and is strict on numbers. Rejected: asking the model for JSON (the spec asks for a table) and using a second model as judge (costs money and adds noise).
+
+**11. Runs go three at a time in API mode, one at a time in Meter mode.**
+API runs are independent, so running a few together saves time. Meter runs must be one at a time or the meter readings can't be matched to a run.
+
+**12. Demo mode, off by default.**
+Not in the spec. Added so the dashboard can be tried with no key and no spend, and so the end-to-end checks can run without calling a model. Demo results are labelled on screen and in export file names.
+
+**13. Local server safety.**
+The server listens on this computer only. It rejects requests addressed to any other host name, and button actions need a header a web page on another site can't send. The key is saved with owner-only file permissions and is never sent back to the page.
+
+**14. Click heatmap deferred.**
+The spec allows this. Click targets and positions are logged now; the heatmap picture is not built.
+
+**15. Private-term scan uses a local list.**
+The repo scan checks for key-shaped strings. A list of private words to check for lives in `config/private_terms.local.txt`, which is ignored by git, so the list itself is never published.
+
+## Milestone checks (cost math)
+
+Rule: before each milestone, recompute cost from raw token counts and compare with the dashboard total. More than 1% apart means stop and fix.
+
+| Milestone | Runs | Dashboard total | Re-added from raw tokens | Difference | Result |
+|---|---|---|---|---|---|
+| Cost code vs hand arithmetic (Opus 5.5, 2,000 in, 1,500 out) | 1 | $0.038000 | $0.038000 | 0.00% | Pass |
+| Cost code vs two real Claude Code figures (Haiku 5.5 probes) | 2 | $0.00022473, $0.00033520 | same | 0.00% | Pass |
+| Full demo run, 6 setups × 3 runs | 18 | matches | matches | under 0.0001% | Pass |
+| API mode against a stand-in API server | 3 | matches | matches | 0.00% | Pass |
+| Real Meter mode run, Haiku 5.5 medium | 1 | $0.0028545 | $0.0028545 | 0.00% | Pass. Claude Code's own figure was also $0.0028545 |
+
+The math reconciled on the first try at every milestone, so no fix and no step-up to xhigh was needed.
+
+## What was tested, and what was not
+
+Tested:
+- 20 automated checks pass (`npm test`).
+- One real run through Claude Code: Haiku 5.5 at medium, scored 10 of 10, cost matched Claude Code's figure to the cent.
+- The meter guard, live.
+- API mode's request shape, token reading, cost, and the effort-rejected path, against a stand-in server that speaks the Claude API's streaming format.
+
+Not tested:
+- API mode against the live Claude API. No API key was available in the build environment. The first real API run happens when the owner pastes a key.
+- The full six-setup matrix on real models. Held back so the build would not spend the owner's plan or money without a yes.
+- Windows. Built and checked on Linux. `Start.cmd` and the Windows path for launching Claude Code are written but not run.
