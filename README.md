@@ -128,12 +128,26 @@ The tool logs its own opens, tests started, switch changes, exports, and button 
 
 Use **Export CSV** or **Export JSON** to take results elsewhere. The key is never part of an export.
 
+## Run the test somewhere else (handoff package)
+
+Want to test a model this tool can't call, such as another vendor's model, or hand the test to another AI agent? Give them the `handoff` folder. It is a self-contained kit:
+
+- `HANDOFF.md` tells the agent exactly how to run the test so the results are comparable: same prompt, fresh call each time, no tools, three runs per setup.
+- `TASK_PROMPT.md` is the same task this tool sends.
+- `grade.js` scores the answers on the same 10 checks and works out cost per passing item. It needs Node.js and nothing else: no install, no internet.
+
+The agent fills in one row per run (model, thinking setting, token counts), adds the model prices from the vendor's official pricing page, and runs `node grade.js`. Results land in a `results` folder: a summary table, a CSV, and a `.json` file.
+
+To see those results in this dashboard, copy that `.json` file into `data/sessions/` and pick it in the Test list. It shows as "Run elsewhere (handoff)".
+
+Prices are never guessed. A model with no price filled in is graded on score only.
+
 ## Checks you can run
 
 ```
 npm test
 ```
-Runs the automated checks: answer key, grader, cost math, every switch, a full run end to end, export, and a model that rejects the effort setting.
+Runs the automated checks: answer key, grader, cost math, every switch, a full run end to end, export, a model that rejects the effort setting, and the handoff package.
 
 ```
 npm run reconcile

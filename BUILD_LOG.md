@@ -8,6 +8,7 @@ Decisions are written here when they are made: what was decided, why, and what w
 |---|---|---|---|
 | 2026-11-28 02:06 | Claude Opus 5.5 | default | Read the spec, asked setup question 1. The session started on Opus because Fable could not be selected from inside the session. |
 | 2026-11-28 02:14 onward | Claude Fable 5.2 | high | The whole build, after the owner switched the session to Fable. No sub-agents were used. No step-up to xhigh was needed (see Milestone checks). |
+| 2026-11-28 19:15 | Claude Fable 5.2 | high | v1.1.0: the handoff package (run the test in another harness). No sub-agents. |
 
 ## Answers to the open questions
 
@@ -70,6 +71,14 @@ The spec allows this. Click targets and positions are logged now; the heatmap pi
 **15. Private-term scan uses a local list.**
 The repo scan checks for key-shaped strings. A list of private words to check for lives in `config/private_terms.local.txt`, which is ignored by git, so the list itself is never published.
 
+**16. Handoff package (v1.1.0).**
+The owner asked for a kit to hand to a Gemini agent so it can run the same test in its own harness. Added the `handoff` folder: instructions written for an agent, the exact task prompt, fill-in files for runs and prices, and a grader with no dependencies. `npm run handoff` copies the task and the scoring code into it, and a test fails if those copies drift from the originals.
+Why a kit and not a built-in Gemini mode: the kit works today in any harness and for any vendor, and spends nothing here. A built-in Gemini mode is planned separately.
+Choices: the model's thinking setting is recorded as free text, because other vendors name it differently. The agent must say whether its output token count already includes thinking tokens, because vendors report that differently and it changes the cost; the grader refuses to guess. No prices are shipped for other vendors: the agent copies them from the official pricing page with the date, and a model with no price is graded on score only. The grader checks that the task prompt was not edited.
+The grader writes its results in the same format the dashboard saves, so a handoff run opens in the dashboard and passes the same math check.
+No on/off switch: the kit runs outside the tool, so there is nothing in the tool to switch.
+Rejected: shipping a second copy of the grader in another language (two graders can disagree), and an import button in the dashboard (deferred to the Gemini mode work).
+
 ## Milestone checks (cost math)
 
 Rule: before each milestone, recompute cost from raw token counts and compare with the dashboard total. More than 1% apart means stop and fix.
@@ -81,18 +90,22 @@ Rule: before each milestone, recompute cost from raw token counts and compare wi
 | Full demo run, 6 setups × 3 runs | 18 | matches | matches | under 0.0001% | Pass |
 | API mode against a stand-in API server | 3 | matches | matches | 0.00% | Pass |
 | Real Meter mode run, Haiku 5.5 medium | 1 | $0.0028545 | $0.0028545 | 0.00% | Pass. Claude Code's own figure was also $0.0028545 |
+| Handoff grader vs hand arithmetic and vs the dashboard's math check (made-up answers) | 9 | $0.207 | $0.207 | 0.00% | Pass |
 
 The math reconciled on the first try at every milestone, so no fix and no step-up to xhigh was needed.
 
 ## What was tested, and what was not
 
 Tested:
-- 20 automated checks pass (`npm test`).
+- 24 automated checks pass (`npm test`).
 - One real run through Claude Code: Haiku 5.5 at medium, scored 10 of 10, cost matched Claude Code's figure to the cent.
 - The meter guard, live.
 - API mode's request shape, token reading, cost, and the effort-rejected path, against a stand-in server that speaks the Claude API's streaming format.
 
+- The handoff package, run from outside the repo with made-up answers: graded, priced, and opened in the dashboard.
+
 Not tested:
+- The handoff package in a real Gemini harness. No Gemini model was called in the build.
 - API mode against the live Claude API. No API key was available in the build environment. The first real API run happens when the owner pastes a key.
 - The full six-setup matrix on real models. Held back so the build would not spend the owner's plan or money without a yes.
 - Windows. Built and checked on Linux. `Start.cmd` and the Windows path for launching Claude Code are written but not run.

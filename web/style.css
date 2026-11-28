@@ -100,7 +100,7 @@ pre.answer { background: var(--page); border: 1px solid var(--line); border-radi
 ul.checklist { list-style: none; padding: 0; margin: 8px 0 0; font-size: 12.5px; }
 ul.checklist li { padding: 2px 0; color: var(--text-2); }
 ul.checklist li b { color: var(--text); font-weight: 500; }
-.chart-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: center; padding: 5px 0; border-radius: 6px; }
+.chart-row { display: grid; grid-template-columns: clamp(150px, 28%, 280px) minmax(0, 1fr); gap: 12px; align-items: center; padding: 5px 0; border-radius: 6px; }
 .chart-row:hover { background: var(--surface-2); }
 .chart-label { color: var(--text); font-size: 12.5px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chart-track { position: relative; height: 22px; }

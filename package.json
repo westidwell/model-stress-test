@@ -1,6 +1,6 @@
 {
   "name": "model-stress-test",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Which Claude model and effort level gives the most useful work per dollar, and per percent of plan usage?",
   "type": "module",
   "license": "MIT",
@@ -9,10 +9,11 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test tests/unit.test.js tests/e2e.test.js",
+    "test": "node --test tests/unit.test.js tests/e2e.test.js tests/handoff.test.js",
     "fixtures": "node scripts/make_fixtures.js",
     "reconcile": "node scripts/reconcile.js",
-    "scan": "node scripts/scan_repo.js"
+    "scan": "node scripts/scan_repo.js",
+    "handoff": "node scripts/make_handoff.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0"

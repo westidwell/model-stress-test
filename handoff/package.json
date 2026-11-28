@@ -1,0 +1,10 @@
+{
+  "name": "model-stress-test-handoff",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Run the model stress test in any harness, then grade it. No dependencies.",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": { "grade": "node grade.js", "selftest": "node grade.js --selftest" }
+}

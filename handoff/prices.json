@@ -1,0 +1,12 @@
+{
+  "_help": "US dollars per one million tokens. Fill in one entry per model you ran, copied from the vendor's official pricing page, with the day you checked. Use the standard (not batch, not cached) price for prompts of a few thousand tokens. Do not guess: a model with no entry here is graded on score only.",
+  "_example": {
+    "source": "https://example.com/official-pricing-page",
+    "models": {
+      "exact-model-id-you-called": { "input_per_mtok": 0.0, "output_per_mtok": 0.0, "pulled_on": "YYYY-MM-DD" }
+    }
+  },
+  "source": "",
+  "currency": "USD",
+  "models": {}
+}

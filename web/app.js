@@ -42,7 +42,7 @@ const dur = (ms) => (ms === null || ms === undefined ? "n/a" : ms < 60000 ? `${(
 const when = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const modelLabel = (m) => S?.prices.models[m]?.label || m;
 const setupLabel = (s) => `${esc(modelLabel(s.model))} <span class="eff">· ${esc(s.effort)}</span>`;
-const MODE_NAMES = { api: "API", meter: "Meter", demo: "Demo", paste: "Pasted by hand" };
+const MODE_NAMES = { api: "API", meter: "Meter", demo: "Demo", paste: "Pasted by hand", handoff: "Run elsewhere (handoff)" };
 const stat = (s, f) => (s.n === 0 ? "n/a" : `${f(s.median)}<small>${s.n > 1 ? `${f(s.min)} to ${f(s.max)}` : "one run"}</small>`);
 
 function redraw(key, input, fn) {
