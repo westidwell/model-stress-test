@@ -1,5 +1,7 @@
 {
   "_help": "Say how the model calls were made, so the results can be read fairly.",
+  "task": "standard",
+  "_taskHelp": "Which task you sent: \"standard\" (TASK_PROMPT.md) or \"hard\" (TASK_PROMPT_HARD.md). The grader uses this to pick the answer key.",
   "harness": "",
   "run_by": "",
   "run_date": "",

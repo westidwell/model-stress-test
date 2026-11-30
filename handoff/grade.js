@@ -17,18 +17,24 @@ const args = process.argv.slice(2);
 const dirFlag = args.indexOf("--dir");
 const work = dirFlag >= 0 && args[dirFlag + 1] ? path.resolve(args[dirFlag + 1]) : here;
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8").replace(/^﻿/, ""));
-const answerKey = readJson(path.join(here, "grader", "answer_key.json"));
-const task = readJson(path.join(here, "grader", "task.json"));
+// The kit carries two sizes of the same test. run_info.json says which one was run.
+const TASKS = {
+  standard: { prompt: "TASK_PROMPT.md", key: "answer_key.json", info: "task.json" },
+  hard: { prompt: "TASK_PROMPT_HARD.md", key: "answer_key_hard.json", info: "task_hard.json" },
+};
 
 if (args.includes("--selftest")) {
-  const good = scoreOutput(renderAnswer(answerKey), answerKey);
-  const bad = scoreOutput("", answerKey);
-  if (good.passed === 10 && bad.passed === 0) {
-    console.log("Self-test passed. The grader works on this machine.");
-    process.exit(0);
+  for (const [name, t] of Object.entries(TASKS)) {
+    const key = readJson(path.join(here, "grader", t.key));
+    const good = scoreOutput(renderAnswer(key), key);
+    const bad = scoreOutput("", key);
+    if (good.passed !== 10 || bad.passed !== 0) {
+      console.error(`Self-test FAILED on the ${name} task (perfect answer scored ${good.passed} of 10, empty answer scored ${bad.passed}). Do not trust results from this copy.`);
+      process.exit(1);
+    }
   }
-  console.error(`Self-test FAILED (perfect answer scored ${good.passed} of 10, empty answer scored ${bad.passed}). Do not trust results from this copy.`);
-  process.exit(1);
+  console.log("Self-test passed. The grader works on this machine.");
+  process.exit(0);
 }
 
 // ---- Reading the fill-in files ----
@@ -89,6 +95,10 @@ let prices = { source: "", models: {} };
 try { prices = readJson(path.join(work, "prices.json")); } catch { /* optional: no prices means score only */ }
 let info = {};
 try { info = readJson(path.join(work, "run_info.json")); } catch { /* optional */ }
+const which = String(info.task ?? "").trim().toLowerCase() || "standard";
+if (!TASKS[which]) fail([`run_info.json says task "${info.task}". It must be "standard" or "hard".`]);
+const answerKey = readJson(path.join(here, "grader", TASKS[which].key));
+const task = readJson(path.join(here, "grader", TASKS[which].info));
 
 // ---- One record per run ----
 const problems = [];
@@ -152,10 +162,10 @@ if (problems.length) fail(problems);
 
 // ---- Checks that do not stop grading, but belong on the record ----
 try {
-  const prompt = fs.readFileSync(path.join(here, "TASK_PROMPT.md"), "utf8").replace(/\r\n/g, "\n");
+  const prompt = fs.readFileSync(path.join(here, TASKS[which].prompt), "utf8").replace(/\r\n/g, "\n");
   const hash = crypto.createHash("sha256").update(prompt).digest("hex").slice(0, 12);
-  if (hash !== task.hash) warnings.push("TASK_PROMPT.md was changed. These results cannot be compared with runs of the original task.");
-} catch { warnings.push("TASK_PROMPT.md is missing, so the task could not be verified."); }
+  if (hash !== task.hash) warnings.push(`${TASKS[which].prompt} was changed. These results cannot be compared with runs of the original task.`);
+} catch { warnings.push(`${TASKS[which].prompt} is missing, so the task could not be verified.`); }
 if (!String(info.harness || "").trim()) warnings.push("run_info.json does not say what harness made the model calls.");
 const noTokens = runs.filter((r) => r.status !== "error" && !r.usage).length;
 if (noTokens) warnings.push(`${noTokens} run${noTokens > 1 ? "s have" : " has"} no token counts, so no cost.`);
@@ -195,7 +205,7 @@ const usedPrices = Object.fromEntries(setups.map((s) => [s.model, prices?.models
 const session = {
   id, appVersion: "handoff-1", mode: "handoff", meterSource: runs.some((r) => r.meter) ? "typed" : null,
   startedAt: now, finishedAt: now, status: "done", statusNote: null,
-  task: { name: task.name, hash: task.hash },
+  task: { id: which, name: task.name, hash: task.hash },
   runsPerSetup: Math.max(...setups.map((s) => runs.filter((r) => r.setupId === s.id).length)),
   autoScoring: true, meterGuardPct: 0,
   prices: { source: prices?.source || "", models: usedPrices },

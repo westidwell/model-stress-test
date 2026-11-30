@@ -9,7 +9,7 @@ import { scoreOutput, renderAnswer, normRating, normSet, parseNumber } from "../
 import { computeCost } from "../src/cost.js";
 import { summarize } from "../src/stats.js";
 import { reconcile } from "../src/reconcile.js";
-import { normalizeFeatures, normalizeMatrix } from "../src/config.js";
+import { normalizeFeatures, normalizeMatrix, loadTask } from "../src/config.js";
 
 const fx = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
 const key = JSON.parse(fs.readFileSync(path.join(fx, "answer_key.json"), "utf8"));
@@ -119,4 +119,34 @@ test("config rules: usage tracking stays on, Pro stays off, runs clamp to 1-5", 
   assert.equal(f.export, false);
   assert.equal(normalizeFeatures({ runsPerSetup: 0 }).runsPerSetup, 1);
   assert.deepEqual(normalizeMatrix({ rows: [{ model: " m ", effort: "bogus" }, { model: "" }] }), [{ model: "m", effort: "medium", enabled: true }]);
+});
+
+test("the hard task: its answer key matches its CSV, and it is a different task from the standard one", () => {
+  const hard = loadTask("hard");
+  const standard = loadTask("standard");
+  // The standard task must never change: recorded results were made on this exact text.
+  assert.equal(standard.hash, "27216164f780");
+  assert.notEqual(hard.hash, standard.hash);
+  const [head, ...lines] = fs.readFileSync(path.join(fx, "hard", "door_schedule.csv"), "utf8").trim().split("\n");
+  const cols = head.split(",");
+  const rows = lines.map((l) => Object.fromEntries(l.split(",").map((v, i) => [cols[i], v])));
+  assert.equal(rows.length, 240);
+  const k = hard.answerKey;
+  const sum = (pred, col) => rows.filter(pred).reduce((a, r) => a + Number(r[col]), 0);
+  for (const g of k.groups) {
+    const pred = (r) => r.fire_rating === g.fire_rating && r.hardware_set === g.hardware_set;
+    assert.equal(rows.filter(pred).length, g.openings);
+    assert.equal(sum(pred, "leaves"), g.leaves);
+    assert.equal(sum(pred, "hardware_cost_usd"), g.hardware_cost_usd);
+  }
+  assert.equal(new Set(rows.map((r) => `${r.fire_rating}|${r.hardware_set}`)).size, k.groups.length);
+  assert.equal(k.by_fire_rating.length, 5);
+  assert.equal(k.by_hardware_set.length, 12);
+  assert.equal(k.grand_total.openings, 240);
+  assert.equal(k.grand_total.leaves, sum(() => true, "leaves"));
+  assert.equal(k.grand_total.hardware_cost_usd, sum(() => true, "hardware_cost_usd"));
+  // Graded with its own key it is perfect; graded with the other task's key it is not.
+  assert.equal(scoreOutput(renderAnswer(k), k).passed, 10);
+  assert.ok(scoreOutput(renderAnswer(k), standard.answerKey).passed < 5);
+  assert.equal(normalizeFeatures({}).hardTask, false, "the hard task is off unless switched on");
 });

@@ -77,7 +77,7 @@ function state() {
     activeId: act?.id ?? null,
     meterPrompt: pendingMeterPrompt(),
     sessions: listSessions(),
-    task: { name: loadTask().name },
+    task: (({ id, name }) => ({ id, name }))(loadTask()),
   };
 }
 

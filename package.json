@@ -1,6 +1,6 @@
 {
   "name": "model-stress-test",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Which Claude or Gemini model and effort level gives the most useful work per dollar, and per percent of plan usage?",
   "type": "module",
   "license": "MIT",

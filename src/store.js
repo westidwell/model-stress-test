@@ -23,6 +23,6 @@ export function listSessions() {
     .map((f) => loadSession(f.replace(/\.json$/, "")))
     .filter(Boolean)
     .map((s) => ({ id: s.id, startedAt: s.startedAt, finishedAt: s.finishedAt, mode: s.mode, status: s.status,
-      setups: s.setups.length, runs: s.runs.length }))
+      setups: s.setups.length, runs: s.runs.length, hard: s.task?.id === "hard" }))
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 }

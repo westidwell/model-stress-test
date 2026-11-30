@@ -30,6 +30,7 @@ export const FEATURE_LIST = [
   { key: "apiMode", label: "API mode", help: "Pay-per-token runs with exact token counts from the API." },
   { key: "meterMode", label: "Meter mode", help: "Runs on your Claude plan and reads the plan usage meter." },
   { key: "gemini", label: "Gemini models", help: "Lets Gemini rows run in API mode with a Google key. Off: Gemini rows are skipped." },
+  { key: "hardTask", label: "Hard task", help: "Use the 240-opening schedule instead of the 40-opening one. Turn it on when every setup scores perfect on the standard task. Results from the two tasks cannot be compared." },
   { key: "autoScoring", label: "Auto-scoring", help: "Grade each answer against the answer key. Off: type the score yourself." },
   { key: "costChart", label: "Cost-per-passing-item chart", help: "Show the bar chart." },
   { key: "export", label: "CSV and JSON export", help: "Show the download buttons." },
@@ -39,7 +40,7 @@ export const FEATURE_LIST = [
 ];
 
 const DEFAULT_FEATURES = {
-  runMatrix: true, runsPerSetup: 3, apiMode: true, meterMode: true, gemini: true, autoScoring: true,
+  runMatrix: true, runsPerSetup: 3, apiMode: true, meterMode: true, gemini: true, hardTask: false, autoScoring: true,
   costChart: true, export: true, importResults: true, demoMode: false, meterGuardPct: 95, usageTracking: true,
   pro: { enabled: false, features: {} },
 };
@@ -143,11 +144,27 @@ export function clearApiKey(provider = "anthropic") {
 }
 
 // ---- The task: prompt text with the CSV dropped in, plus the answer key ----
-export function loadTask() {
-  const csv = fs.readFileSync(path.join(FIXTURE_DIR, "door_schedule.csv"), "utf8").trim();
+// The two sizes of the test. Same question and same ten checks; the hard one
+// has six times the rows and about twice the groups.
+export const TASKS = {
+  standard: { id: "standard", dir: "", name: "Synthetic door schedule (40 openings)" },
+  hard: { id: "hard", dir: "hard", name: "Synthetic door schedule, hard (240 openings)" },
+};
+
+// which: "standard" or "hard". Left out, the Hard task switch decides.
+export function loadTask(which) {
+  const t = TASKS[which] || (loadFeatures().hardTask ? TASKS.hard : TASKS.standard);
+  const dir = path.join(FIXTURE_DIR, t.dir);
+  const csv = fs.readFileSync(path.join(dir, "door_schedule.csv"), "utf8").trim();
   const template = fs.readFileSync(path.join(FIXTURE_DIR, "task_prompt.md"), "utf8");
   const prompt = template.replace("{{CSV}}", csv);
-  const answerKey = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, "answer_key.json"), "utf8"));
+  const answerKey = JSON.parse(fs.readFileSync(path.join(dir, "answer_key.json"), "utf8"));
   const hash = crypto.createHash("sha256").update(prompt).digest("hex").slice(0, 12);
-  return { name: "Synthetic door schedule (40 openings)", prompt, answerKey, hash };
+  return { id: t.id, name: t.name, prompt, answerKey, hash };
+}
+
+// Finds the task a results file was made with, by its fingerprint.
+export function taskByHash(hash) {
+  for (const id of Object.keys(TASKS)) { const t = loadTask(id); if (t.hash === hash) return t; }
+  return null;
 }

@@ -33,8 +33,13 @@ function workdir(runsCsv, prices) {
 const HEAD = "model,setting,run,answer_file,status,input_tokens,output_tokens,thinking_tokens,output_includes_thinking,duration_seconds,meter_before_pct,meter_after_pct,note\n";
 
 test("handoff package copies match the main tool", () => {
-  const task = loadTask();
+  const task = loadTask("standard");
+  const hard = loadTask("hard");
   assert.equal(read(pkg, "TASK_PROMPT.md"), task.prompt, "run: npm run handoff");
+  assert.equal(read(pkg, "TASK_PROMPT_HARD.md"), hard.prompt, "run: npm run handoff");
+  assert.equal(read(pkg, "grader", "answer_key_hard.json"), read(root, "tests", "fixtures", "hard", "answer_key.json"), "run: npm run handoff");
+  assert.equal(JSON.parse(read(pkg, "grader", "task_hard.json")).hash, hard.hash);
+  assert.notEqual(task.hash, hard.hash);
   assert.equal(read(pkg, "grader", "scorer.js"), read(root, "src", "scorer.js"), "run: npm run handoff");
   assert.equal(read(pkg, "grader", "answer_key.json"), read(root, "tests", "fixtures", "answer_key.json"), "run: npm run handoff");
   assert.equal(JSON.parse(read(pkg, "grader", "task.json")).hash, task.hash);
@@ -121,4 +126,25 @@ test("handoff grader stops with a plain message when the files do not add up", (
   const empty = grade("--dir", workdir(HEAD));
   assert.equal(empty.status, 1);
   assert.match(empty.stderr, /no runs/);
+});
+
+test("handoff grader: the hard task is graded with its own answer key", () => {
+  const hardKey = JSON.parse(read(pkg, "grader", "answer_key_hard.json"));
+  const dir = workdir(HEAD + "model-a,default,1,answers/hard.md,ok,5000,900,,,,,,\nmodel-a,default,2,answers/good.md,ok,5000,900,,,,,,\n");
+  fs.writeFileSync(path.join(dir, "answers", "hard.md"), renderAnswer(hardKey));
+  fs.writeFileSync(path.join(dir, "run_info.json"), JSON.stringify({ harness: "test harness", task: "hard" }));
+  const r = grade("--dir", dir);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const out = path.join(dir, "results");
+  const session = JSON.parse(read(out, fs.readdirSync(out).find((f) => f.endsWith(".json"))));
+  assert.equal(session.task.id, "hard");
+  assert.equal(session.task.hash, loadTask("hard").hash);
+  assert.equal(session.runs[0].score.passed, 10);
+  assert.ok(session.runs[1].score.passed < 5, "a standard-task answer does not pass the hard task");
+  assert.match(read(out, "summary.md"), /hard \(240 openings\)/);
+  // A task name the kit does not have stops the grader.
+  fs.writeFileSync(path.join(dir, "run_info.json"), JSON.stringify({ harness: "x", task: "medium" }));
+  const bad = grade("--dir", dir);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /must be "standard" or "hard"/);
 });

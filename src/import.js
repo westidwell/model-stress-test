@@ -6,7 +6,7 @@
 // this tool's own answer key, and every cost is worked out again here from the
 // token counts and the prices in the file.
 import crypto from "node:crypto";
-import { loadTask, VERSION } from "./config.js";
+import { loadTask, taskByHash, VERSION } from "./config.js";
 import { computeCost } from "./cost.js";
 import { scoreOutput } from "./scorer.js";
 import { saveSession } from "./store.js";
@@ -23,7 +23,11 @@ export function importSession(raw) {
   }
   if (raw.setups.length === 0 || raw.runs.length === 0) throw new Error("That results file has no runs in it.");
   if (raw.setups.length > 24 || raw.runs.length > 200) throw new Error("That results file is too big to import.");
-  const task = loadTask();
+  // Grade with the answer key of the task the file was made with (standard or
+  // hard). If the file's task is not one this tool knows, use the current one
+  // and say so in the notes.
+  const known = taskByHash(text(raw.task?.hash, 40));
+  const task = known || loadTask();
   const now = new Date().toISOString();
 
   const setups = raw.setups.map((s, i) => ({ id: `s${i + 1}`, from: text(s?.id, 40), model: text(s?.model, 100), effort: text(s?.effort, 60) || "default" }));
@@ -68,19 +72,19 @@ export function importSession(raw) {
     runs.push(run);
   }
 
-  const sameTask = raw.task?.hash === task.hash;
+  const sameTask = Boolean(known);
   const session = {
     id: `${now.replace(/[-:T]/g, "").slice(0, 14)}-import-${crypto.randomBytes(3).toString("hex")}`,
     appVersion: VERSION, mode: MODES.includes(raw.mode) ? raw.mode : "handoff", meterSource: runs.some((r) => r.meter) ? "typed" : null,
     startedAt: now, finishedAt: now, status: "done", statusNote: null,
-    task: { name: task.name, hash: task.hash },
+    task: { id: task.id, name: task.name, hash: task.hash },
     runsPerSetup: Math.max(...setups.map((s) => runs.filter((r) => r.setupId === s.id).length)),
     autoScoring: true, meterGuardPct: 0,
     prices: { source: text(raw.prices?.source, 300), models: prices },
     setups: setups.map(({ from, ...s }) => s), runs, meterReadings: [],
     notes: [
       "Imported from a results file. Answers were graded again here, and costs were worked out again from the token counts and the prices in the file.",
-      ...(sameTask ? [] : ["The file was made with a different version of the task. Compare with care."]),
+      ...(sameTask ? [] : ["The file was made with a version of the task this tool does not have. It was graded with the current task. Compare with care."]),
       ...(Array.isArray(raw.notes) ? raw.notes.slice(0, 8).map((n) => text(n, 300)) : []),
     ],
   };

@@ -10,6 +10,7 @@ Decisions are written here when they are made: what was decided, why, and what w
 | 2026-11-28 02:14 onward | Claude Fable 5.2 | high | The whole build, after the owner switched the session to Fable. No sub-agents were used. No step-up to xhigh was needed (see Milestone checks). |
 | 2026-11-28 19:15 | Claude Fable 5.2 | high | v1.1.0: the handoff package (run the test in another harness). No sub-agents. |
 | 2026-11-30 19:16 | Claude Fable 5.2 | high | v1.2.0: Gemini models in API mode, and the Import button. One helper agent was used only to fetch and read Google's documentation pages, because this build environment could not open them directly. |
+| 2026-11-30 20:05 | Claude Fable 5.2 | high | v1.3.0: the first real six-setup run on the owner's plan, then the hard task built in answer to what that run showed. No sub-agents. |
 
 ## Answers to the open questions
 
@@ -101,6 +102,14 @@ A one-button Gemini plan mode would have to drive Google's command line tool, wh
 **20. Import button.**
 Brings a handoff results file into the dashboard. The file comes from outside, so only known fields are copied, sizes are capped, each answer is graded again with this tool's answer key, and each cost is worked out again from the token counts and the prices in the file. A score or cost written in the file is ignored. It has its own switch.
 
+**21. A hard task, behind its own switch (v1.3.0).**
+Why: the first real run of all six Claude setups on the standard task (2026-11-30, 18 runs on the owner's plan) scored 30 of 30 on every setup. A test everyone aces only compares price. It cannot show where a cheaper model starts to slip.
+What: a second, larger schedule made by the same generator and graded on the same 10 checks: 240 openings instead of 40, 5 fire ratings instead of 4, 12 hardware sets instead of 6, 21 groups instead of 10, and price adjustments in $5 steps so the sums have fewer round numbers. Same prompt wording. Nothing about the question changed, only how much there is to track and add.
+How it is switched: a Hard task switch, off by default, in the dashboard and in `config/features.json`. Every test records which task it ran and the dashboard shows it, because results from the two tasks cannot be compared.
+The standard task was not touched. Its files are byte-for-byte the same and a test now pins its fingerprint (27216164f780), so results already recorded stay valid.
+The handoff package carries both tasks. The outside agent writes which one it ran in `run_info.json`; the grader picks the matching answer key, and Import does the same by the task's fingerprint.
+Before building the switch, the hard task was tried once on three cheap setups to see that it can produce a miss at all. One of the three did (Sonnet 5.5 at medium, 6 of 10: one leaf count wrong, which also broke the three totals that include it).
+
 ## Milestone checks (cost math)
 
 Rule: before each milestone, recompute cost from raw token counts and compare with the dashboard total. More than 1% apart means stop and fix.
@@ -116,24 +125,26 @@ Rule: before each milestone, recompute cost from raw token counts and compare wi
 | Gemini and Claude in one test, against stand-in servers for both APIs | 6 | matches | matches | 0.00% | Pass |
 | Gemini cost vs hand arithmetic (1,500 in, 400 answer + 1,200 thinking out, at $4 / $20) | 1 | $0.038000 | $0.038000 | 0.00% | Pass |
 | Imported handoff file, re-priced here | 9 | $0.207 | $0.207 | 0.00% | Pass |
+| Real Meter mode run, all six Claude setups, standard task (2026-11-30) | 18 | $1.2071 | $1.2071 | 0.00% | Pass. Claude Code's own figures add to the same total |
 
 The math reconciled on the first try at every milestone, so no fix and no step-up to xhigh was needed.
 
 ## What was tested, and what was not
 
 Tested:
-- 31 automated checks pass (`npm test`).
+- 34 automated checks pass (`npm test`).
 - One real run through Claude Code: Haiku 5.5 at medium, scored 10 of 10, cost matched Claude Code's figure to the cent.
 - The meter guard, live.
+- The full six-setup Claude matrix on real models, in Meter mode on the owner's plan, standard task (2026-11-30, 18 runs). Every setup scored 30 of 30. Cost per passing item ran from $0.00024 (Haiku 5.5 at medium) to $0.0170 (Opus 5.5 at max), a 72 times spread for the same score. The plan meter read 3% before and after.
 - API mode's request shape, token reading, cost, and the effort-rejected path, against a stand-in server that speaks the Claude API's streaming format.
 
 - The handoff package, run from outside the repo with made-up answers: graded, priced, and opened in the dashboard.
 - Gemini API mode against a stand-in server built from Google's documented request and reply: a normal run, a thinking level the model rejects, a cached prompt, a cut-off answer, a declined answer, an unknown model, a bad key, and no connection.
 - The dashboard in a real browser: both key boxes, Gemini levels on Gemini rows, the start checks, and Import with a good file and a bad file.
+- The Hard task switch in a real browser: flipping it changes the task named under the setup list, and a practice test run after it is labelled as the hard task.
 
 Not tested:
 - A full Gemini run against the live Gemini API. No Google key was available in the build environment. The live API was reached without a key on 2026-11-30 to see its real error replies: a bad key comes back as HTTP 400 with the reason code API_KEY_INVALID (not 401 or 403), so the tool now reads that code, reports a rejected key in plain words, and does not retry.
 - The handoff package in a real Gemini harness. No Gemini model was called in the build.
 - API mode against the live Claude API. No API key was available in the build environment. The first real API run happens when the owner pastes a key.
-- The full six-setup matrix on real models. Held back so the build would not spend the owner's plan or money without a yes.
 - Windows. Built and checked on Linux. `Start.cmd` and the Windows path for launching Claude Code are written but not run.

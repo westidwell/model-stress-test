@@ -103,7 +103,7 @@ async function saveMatrix(rows) {
   try { await api("/api/matrix", { rows }); delete drawn["matrix-body"]; await poll(); } catch (e) { fail(e); }
 }
 function drawMatrix() {
-  redraw("matrix-body", [S.matrix, S.features.runMatrix, S.features.runsPerSetup, S.running, Object.keys(S.prices.models)], () => {
+  redraw("matrix-body", [S.matrix, S.features.runMatrix, S.features.runsPerSetup, S.running, Object.keys(S.prices.models), S.task.id], () => {
     const on = S.features.runMatrix;
     const firstOn = S.matrix.findIndex((r) => r.enabled);
     const rows = S.matrix.map((r, i) => {
@@ -125,7 +125,7 @@ function drawMatrix() {
          <label class="row">Runs per setup
            <input type="number" id="runs-per" min="1" max="5" value="${S.features.runsPerSetup}" style="width:58px"></label>
        </div>
-       <p class="status-line">${active} setup${active === 1 ? "" : "s"} × ${S.features.runsPerSetup} run${S.features.runsPerSetup === 1 ? "" : "s"} = <b>${active * S.features.runsPerSetup} runs</b></p>`;
+       <p class="status-line">${active} setup${active === 1 ? "" : "s"} × ${S.features.runsPerSetup} run${S.features.runsPerSetup === 1 ? "" : "s"} = <b>${active * S.features.runsPerSetup} runs</b> · Task: <b>${esc(S.task.name)}</b></p>`;
     $("matrix-body").querySelectorAll("tr[data-i] input, tr[data-i] select").forEach((el) => { el.onchange = () => saveMatrix(readMatrix()); });
     $("matrix-body").querySelectorAll("[data-del]").forEach((b) => { b.onclick = () => saveMatrix(readMatrix().filter((_, i) => i !== Number(b.dataset.del))); });
     $("matrix-add").onclick = () => saveMatrix([...readMatrix(), { model: Object.keys(S.prices.models)[0] || "claude-haiku-5-5", effort: "medium", enabled: true }]);
@@ -240,8 +240,8 @@ function drawSessionBar() {
     const canImport = S.features.importResults;
     if (S.sessions.length === 0 && !canImport) { $("session-bar").hidden = true; return; }
     $("session-bar").hidden = false;
-    const opts = S.sessions.map((s) => `<option value="${s.id}" ${s.id === viewId ? "selected" : ""}>${esc(when(s.startedAt))} · ${MODE_NAMES[s.mode] || esc(s.mode)} · ${s.setups} setup${s.setups === 1 ? "" : "s"} · ${esc(s.status)}</option>`).join("");
-    const notes = [view?.statusNote, ...(view?.notes || [])].filter(Boolean);
+    const opts = S.sessions.map((s) => `<option value="${s.id}" ${s.id === viewId ? "selected" : ""}>${esc(when(s.startedAt))} · ${MODE_NAMES[s.mode] || esc(s.mode)} · ${s.setups} setup${s.setups === 1 ? "" : "s"}${s.hard ? " · hard task" : ""} · ${esc(s.status)}</option>`).join("");
+    const notes = [view?.task?.name && `Task: ${view.task.name}`, view?.statusNote, ...(view?.notes || [])].filter(Boolean);
     $("session-bar").innerHTML = `
       <div class="row"><b>Test</b>
         ${S.sessions.length ? `<select id="session-pick" class="grow" data-track="session-pick">${opts}</select>` : `<span class="grow hint" style="margin:0">No tests yet.</span>`}

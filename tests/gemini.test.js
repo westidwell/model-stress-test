@@ -239,6 +239,22 @@ test("Import: a handoff results file is brought in, graded again and priced agai
   const listed = (await json(await get("/api/state"))).body.sessions.find((x) => x.id === r.body.id);
   assert.equal(listed.mode, "handoff");
 
+  // A file made on the hard task is graded with the hard answer key, whichever
+  // task this tool is switched to. A file from an unknown task says so.
+  const hard = loadTask("hard");
+  const hardFile = structuredClone(results);
+  hardFile.task = { name: "anything", hash: hard.hash };
+  hardFile.runs[0].output = renderAnswer(hard.answerKey);
+  const h = (await json(await post("/api/import", hardFile))).body;
+  const hs = (await json(await get(`/api/session/${h.id}`))).body;
+  assert.equal(hs.task.id, "hard");
+  assert.equal(hs.runs[0].score.passed, 10);
+  assert.doesNotMatch(hs.notes.join(" "), /does not have/);
+  const odd = structuredClone(results);
+  odd.task = { name: "x", hash: "000000000000" };
+  const o = (await json(await post("/api/import", odd))).body;
+  assert.match((await json(await get(`/api/session/${o.id}`))).body.notes.join(" "), /a version of the task this tool does not have/);
+
   // Files that are not results files are turned away with a plain message.
   for (const bad of [{}, { setups: [], runs: [] }, { setups: [{ id: "s1", model: "" }], runs: [{ setupId: "s1" }] }, { setups: [{ id: "s1", model: "m" }], runs: [{ setupId: "zz" }] }]) {
     assert.equal((await post("/api/import", bad)).status, 400);

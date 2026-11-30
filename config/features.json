@@ -6,6 +6,8 @@
   "meterMode": true,
   "gemini": true,
   "_geminiHelp": "Lets Gemini rows run in API mode with a Google key. false = Gemini rows are skipped.",
+  "hardTask": false,
+  "_hardTaskHelp": "true = use the 240-opening schedule instead of the 40-opening one. Turn it on when every setup scores perfect on the standard task. Results from the two tasks cannot be compared.",
   "autoScoring": true,
   "costChart": true,
   "export": true,

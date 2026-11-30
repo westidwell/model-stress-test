@@ -74,7 +74,16 @@ A row whose model name starts with `gemini` goes to Google. Everything else goes
 
 ## The test
 
-The task is a made-up door schedule: 40 invented openings in `tests/fixtures/door_schedule.csv`. The model has to summarize it into four tables grouped by fire rating and hardware set, with counts and totals. The correct numbers are in `tests/fixtures/answer_key.json`.
+The task is a made-up door schedule. The model has to summarize it into four tables grouped by fire rating and hardware set, with counts and totals. It comes in two sizes:
+
+| Task | Size | Files |
+|---|---|---|
+| Standard (the default) | 40 openings, 4 fire ratings, 6 hardware sets, 10 groups | `tests/fixtures/door_schedule.csv`, `tests/fixtures/answer_key.json` |
+| Hard | 240 openings, 5 fire ratings, 12 hardware sets, 21 groups | `tests/fixtures/hard/door_schedule.csv`, `tests/fixtures/hard/answer_key.json` |
+
+Both ask the same question and are graded on the same 10 checks. The hard one just has far more to keep track of and add up. Flip the **Hard task** switch to use it. Turn it on when every setup scores perfect on the standard task, because a test everyone aces only compares price.
+
+Every test records which task it ran. Do not compare a result from one task with a result from the other.
 
 The 10 checks:
 
@@ -117,6 +126,7 @@ Every feature has an on/off switch. Each one works in the dashboard and in `conf
 | API mode | On | Dashboard, `config/features.json` |
 | Meter mode | On | Dashboard, `config/features.json` |
 | Gemini models | On | Dashboard, `config/features.json`. Off skips Gemini rows |
+| Hard task | Off | Dashboard, `config/features.json`. On uses the 240-opening schedule |
 | Auto-scoring | On | Dashboard, `config/features.json`. Off lets you type scores yourself |
 | Cost-per-passing-item chart | On | Dashboard, `config/features.json` |
 | CSV and JSON export | On | Dashboard, `config/features.json` |
@@ -146,12 +156,12 @@ Use **Export CSV** or **Export JSON** to take results elsewhere. The key is neve
 Want to test a model this tool can't call, such as another vendor's model, or hand the test to another AI agent? Give them the `handoff` folder. It is a self-contained kit:
 
 - `HANDOFF.md` tells the agent exactly how to run the test so the results are comparable: same prompt, fresh call each time, no tools, three runs per setup.
-- `TASK_PROMPT.md` is the same task this tool sends.
+- `TASK_PROMPT.md` is the same standard task this tool sends. `TASK_PROMPT_HARD.md` is the hard one. The agent writes which one it ran in `run_info.json`, and the grader picks the matching answer key.
 - `grade.js` scores the answers on the same 10 checks and works out cost per passing item. It needs Node.js and nothing else: no install, no internet.
 
 The agent fills in one row per run (model, thinking setting, token counts), adds the model prices from the vendor's official pricing page, and runs `node grade.js`. Results land in a `results` folder: a summary table, a CSV, and a `.json` file.
 
-To see those results in this dashboard, press **Import results** at the top of the results side and pick that `.json` file. It shows in the Test list as "Run elsewhere (handoff)". The file comes from outside, so the tool does not take its word: every answer is graded again here, and every cost is worked out again from the token counts and the prices in the file.
+To see those results in this dashboard, press **Import results** at the top of the results side and pick that `.json` file. It shows in the Test list as "Run elsewhere (handoff)". The file comes from outside, so the tool does not take its word: every answer is graded again here (with the answer key of the task the file says it ran), and every cost is worked out again from the token counts and the prices in the file.
 
 Prices are never guessed. A model with no price filled in is graded on score only.
 
@@ -160,7 +170,7 @@ Prices are never guessed. A model with no price filled in is graded on score onl
 ```
 npm test
 ```
-Runs the automated checks: answer key, grader, cost math, every switch, a full run end to end, export, a model that rejects the effort setting, the handoff package, Gemini support, and Import.
+Runs the automated checks: answer key, grader, cost math, every switch, a full run end to end, export, a model that rejects the effort setting, the handoff package, Gemini support, Import, and the hard task.
 
 ```
 npm run reconcile
@@ -174,7 +184,7 @@ Looks through every file that would be uploaded for anything that looks like an 
 
 ## Limits to know about
 
-- The default task is fairly easy. If every setup scores 10 of 10, the comparison comes down to cost alone, which is still the answer to "what's the cheapest setup that gets it right". A harder task would separate the models more.
+- The standard task is easy for current models. In the author's run every Claude setup scored 10 of 10 on it, so the comparison came down to cost alone. That is still the answer to "what's the cheapest setup that gets it right". Switch on the Hard task to see where setups start to miss.
 - Three runs give a range, not a guarantee. Results swing between sessions.
 - Meter mode on Windows has not been tested yet by the author. API mode and Meter mode were checked on Linux.
 - Gemini support was built from Google's documentation and checked against a stand-in server that copies the documented request and reply. It has not yet been run against the live Gemini API by the author. If Google's reply differs from its documentation, the row will show the error it got.

@@ -8,7 +8,8 @@ The test comes from [Model Stress Test](https://github.com/westidwell/model-stre
 
 | File | What it is |
 |---|---|
-| `TASK_PROMPT.md` | The test. The whole file is the message to send. |
+| `TASK_PROMPT.md` | The standard test (40 rows). The whole file is the message to send. |
+| `TASK_PROMPT_HARD.md` | The hard test (240 rows). Same question, six times the data. |
 | `runs.csv` | You fill this in: one row per run. |
 | `prices.json` | You fill this in: the price of each model you ran. |
 | `run_info.json` | You fill this in: how the calls were made. |
@@ -28,15 +29,17 @@ All data in the task is made up. There is no real project or company data in it.
 
    It should print `Self-test passed`. If Node.js is not available, skip grading: do the runs, fill in the files, and hand the folder back ungraded.
 
-2. Decide the setups. A setup is one model plus one thinking setting. Unless the person who gave you this named them, use the cheapest, the middle, and the most capable current model you can reach, each at its lowest and its highest thinking setting. Do three runs of every setup. One run is too noisy to trust.
+2. Pick the task. Use the one the person named. If they named none, use the hard one (`TASK_PROMPT_HARD.md`): current models mostly score perfect on the standard one, so it does not tell them apart. Write your choice in `run_info.json` as `"task": "standard"` or `"task": "hard"`. Use one task for every run. Do not mix the two.
 
-3. Tell the person how many model calls that is (setups times three) and whether they cost money or plan quota. Get a yes before you spend either.
+3. Decide the setups. A setup is one model plus one thinking setting. Unless the person who gave you this named them, use the cheapest, the middle, and the most capable current model you can reach, each at its lowest and its highest thinking setting. Do three runs of every setup. One run is too noisy to trust.
+
+4. Tell the person how many model calls that is (setups times three) and whether they cost money or plan quota. Get a yes before you spend either.
 
 ## The rules for a run
 
 One run is one fresh model call. These rules keep every model on equal footing.
 
-1. **Send exactly the contents of `TASK_PROMPT.md` as a single user message.** Do not reword it, shorten it, add to it, or split it.
+1. **Send exactly the contents of the task file (`TASK_PROMPT.md` or `TASK_PROMPT_HARD.md`) as a single user message.** Do not reword it, shorten it, add to it, or split it.
 2. **Nothing else in the context.** No system prompt, no earlier turns, no files, no memory. If your harness adds a system prompt you cannot remove, say so in `run_info.json`.
 3. **No tools.** Turn off code execution, search, and any other tool for the model being tested. The test measures what the model works out by itself. A model that runs code to add the numbers is taking a different test.
 4. **Default sampling.** Leave temperature and similar settings at the model's defaults. Set the output limit high enough that the answer is not cut off (the other runs used 64,000 tokens, or the model's maximum if lower).
@@ -77,7 +80,7 @@ model-a,thinking_level=low,3,,error,,,,,,,,"HTTP 503 from the API"
 Then fill in two small files:
 
 - **`prices.json`**: one entry per model you ran, copied from the vendor's official pricing page, with the address of that page in `source` and the day you checked in `pulled_on`. Use the standard price, not a batch or cached price. Do not guess a price. A model with no price is graded on score only.
-- **`run_info.json`**: what harness made the calls (API, CLI, or app, and which version), who ran it, the date, and anything that differs from the rules above.
+- **`run_info.json`**: which task you sent (`standard` or `hard`), what harness made the calls (API, CLI, or app, and which version), who ran it, the date, and anything that differs from the rules above.
 
 ## Grade
 

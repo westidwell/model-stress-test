@@ -42,7 +42,7 @@ function buildSession({ mode, meterSource, features, matrix, prices, task }) {
   return {
     id: newId(), appVersion: VERSION, mode, meterSource: mode === "meter" ? meterSource : null,
     startedAt: new Date().toISOString(), finishedAt: null, status: "running", statusNote: null,
-    task: { name: task.name, hash: task.hash },
+    task: { id: task.id, name: task.name, hash: task.hash },
     runsPerSetup: features.runsPerSetup, autoScoring: features.autoScoring, meterGuardPct: features.meterGuardPct,
     prices: { source: prices.source, models: Object.fromEntries(setups.map((s) => [s.model, priceFor(prices, s.model)]).filter(([, p]) => p)) },
     setups, runs, meterReadings: [], notes,
@@ -185,7 +185,7 @@ export function startSession({ mode, meterSource = "auto", overrides = {} }) {
   if (!["api", "meter", "demo"].includes(mode)) throw new Error("Unknown mode.");
   const apiKey = overrides.apiKey ?? getApiKey("anthropic").key;
   const googleKey = overrides.googleKey ?? getApiKey("google").key;
-  const task = loadTask();
+  const task = loadTask(features.hardTask ? "hard" : "standard");
   const session = buildSession({ mode, meterSource, features, matrix: loadMatrix(), prices: loadPrices(), task });
   if (session.setups.length === 0) throw new Error(session.notes[0] || "No setups are switched on. Tick at least one row.");
   if (mode === "api") {
@@ -238,7 +238,7 @@ export function recordManualRun({ model, effort, output, meterBefore, meterAfter
   const session = {
     id: newId(), appVersion: VERSION, mode: "paste", meterSource: "typed",
     startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), status: "done", statusNote: null,
-    task: { name: task.name, hash: task.hash }, runsPerSetup: 1, autoScoring: features.autoScoring,
+    task: { id: task.id, name: task.name, hash: task.hash }, runsPerSetup: 1, autoScoring: features.autoScoring,
     prices: { source: prices.source, models: {} },
     setups: [{ id: "s1", model, effort }], runs: [], meterReadings: [],
     notes: ["Pasted by hand. Token counts are not known for this run, so there is no dollar cost."],

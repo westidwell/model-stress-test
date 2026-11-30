@@ -229,3 +229,34 @@ test("API mode: exact tokens, effort sent, and a model that rejects effort does 
   assert.ok(sum.setups[2].flags.some((f) => /failed/.test(f)));
   assert.ok(sum.check.ok);
 });
+
+test("the Hard task switch changes the task, from the dashboard and from the config file", async () => {
+  const { loadTask } = await import("../src/config.js");
+  const { scoreOutput, renderAnswer } = await import("../src/scorer.js");
+  await post("/api/features", { demoMode: true, runMatrix: false, runsPerSetup: 1, autoScoring: true });
+  let st = (await json(await get("/api/state"))).body;
+  assert.equal(st.task.id, "standard", "the standard task is the default");
+  // On from the dashboard.
+  await post("/api/features", { hardTask: true });
+  assert.equal(JSON.parse(fs.readFileSync(featuresFile, "utf8")).hardTask, true);
+  st = (await json(await get("/api/state"))).body;
+  assert.equal(st.task.id, "hard");
+  const prompt = (await json(await get("/api/task"))).body.prompt;
+  assert.equal(prompt, loadTask("hard").prompt);
+  assert.equal(prompt.split("\n").filter((l) => /^\d+,/.test(l)).length, 240);
+  // A run made now is on the hard task, says so, and is graded with the hard key.
+  const { body } = await json(await post("/api/run/start", { mode: "demo" }));
+  await waitUntilIdle();
+  const s = loadSession(body.id);
+  assert.equal(s.task.id, "hard");
+  assert.equal(s.task.hash, loadTask("hard").hash);
+  const run = s.runs[0];
+  assert.deepEqual(run.score.passed, scoreOutput(run.output, loadTask("hard").answerKey).passed);
+  assert.equal((await json(await get("/api/state"))).body.sessions.find((x) => x.id === body.id).hard, true);
+  // A pasted answer is graded with the hard key too.
+  const p = await json(await post("/api/run/paste", { model: "m", effort: "low", output: renderAnswer(loadTask("hard").answerKey) }));
+  assert.equal(loadSession(p.body.id).runs[0].score.passed, 10);
+  // Off again by editing the file.
+  editFile({ hardTask: false });
+  assert.equal((await json(await get("/api/state"))).body.task.id, "standard");
+});
