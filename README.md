@@ -1,6 +1,6 @@
 # Model Stress Test
 
-Which Claude model and effort level gets the most useful work per dollar, and per percent of your plan?
+Which model and effort level gets the most useful work per dollar, and per percent of your plan? It tests Claude models and Gemini models side by side.
 
 This tool gives the same fixed task to every setup you pick, grades each answer against an answer key, and shows what each correct result cost. It runs on your own computer and opens in your browser. It is free and open source (MIT).
 
@@ -20,7 +20,7 @@ You need [Node.js](https://nodejs.org) 18 or newer. Install it first if you don'
 ./start.sh
 ```
 
-**2. Paste your API key.** The dashboard opens in your browser. Paste your Anthropic API key in box 1 and press Save. The key is written to a file called `.env.local` on your computer. That file is on the ignore list, so it never gets uploaded to GitHub.
+**2. Paste your API key.** The dashboard opens in your browser. Box 1 has a place for a Claude key (from Anthropic) and a Gemini key (from Google). Paste the one you have, or both, and press Save. Keys are written to a file called `.env.local` on your computer. That file is on the ignore list, so it never gets uploaded to GitHub.
 
 **3. Press Start test.** Everything after this is buttons.
 
@@ -28,7 +28,7 @@ If the browser doesn't open by itself, go to the address shown in the black wind
 
 ## How to run a test
 
-1. **Pick what to test.** Box 2 lists the setups. One row is a model plus an effort level (low, medium, high, xhigh, max). Tick or untick rows, change them, or add your own. The default list is six setups, including Haiku at max and Opus at medium.
+1. **Pick what to test.** Box 2 lists the setups. One row is a model plus an effort level. Tick or untick rows, change them, or add your own. The default list is six Claude setups, including Haiku at max and Opus at medium, plus four Gemini setups that start unticked.
 2. **Pick runs per setup.** Default is 3. One run is too noisy to trust, so the tool repeats each setup and shows the middle, lowest, and highest result.
 3. **Pick a mode** (below) and press **Start test**.
 
@@ -36,8 +36,8 @@ If the browser doesn't open by itself, go to the address shown in the black wind
 
 | Mode | What it does | What it needs |
 |---|---|---|
-| **API** | Sends the task to the Claude API. Token counts come straight back from the API, so dollar figures are exact. You pay per token. | An API key |
-| **Meter** | Runs the task on your Claude plan through Claude Code, and reads how far your plan usage meter moved. | Claude Code installed and signed in to your plan |
+| **API** | Sends the task to the Claude API or the Gemini API, depending on the row. Token counts come straight back from the API, so dollar figures are exact. You pay per token. | A key for each maker whose rows are ticked |
+| **Meter** | Runs the task on your Claude plan through Claude Code, and reads how far your plan usage meter moved. Claude rows only. | Claude Code installed and signed in to your plan |
 | **Demo** | Made-up numbers so you can try the buttons. Costs nothing. Off by default. | Nothing |
 
 ### About Meter mode
@@ -50,6 +50,16 @@ Claude Code reports your plan usage percent after every request, so the tool rea
 - **The meter guard.** Meter mode stops by itself when your meter is at or above 95%, so a test can't push you into paid overage. You can change that number or set it to 0 to turn it off.
 - **Typing it in.** If the tool can't read the meter, it asks you to type the percent from the Claude app (Settings, then Usage). You can also pick "I will type the meter percent".
 - **By hand.** No Claude Code? Open "Or run one by hand", copy the task, run it in the Claude app, and paste the answer back with your before and after percents. The tool grades it. Token counts aren't known that way, so there is no dollar cost.
+
+## Gemini models
+
+A row whose model name starts with `gemini` goes to Google. Everything else goes to Claude. Both kinds can sit in the same test, so the results land in one table and one chart.
+
+- **Thinking level.** Gemini's version of effort is called thinking level: `minimal`, `low`, `medium`, `high`. The dropdown on a Gemini row shows those. Not every Gemini model has every level. If a model won't take the one you picked, the tool runs it at the model's default and marks the row "effort not supported", the same as it does for Claude.
+- **Cost.** Google reports the answer tokens and the thinking tokens as two numbers and bills both at the output price. The tool adds them. If Google stored part of the prompt from an earlier run (it does this by itself), that part is billed at Google's lower cached price.
+- **Prices that change on a known date.** Some Gemini prices are introductory and go up on a set day. `config/prices.json` lists those under `changes`, and the tool uses the price in force on the day you run.
+- **Gemini on a plan.** Meter mode cannot run Gemini rows. Google's plans (AI Pro, AI Ultra) are counted in requests per day, not in a percent meter, and they are used through Google's own apps and command line tool, not through an API key. To test Gemini on a plan, hand the test to a Gemini agent with the handoff package (below), then bring the results in with **Import results**.
+- **Switch.** "Gemini models" turns all of this off. With it off, Gemini rows are skipped.
 
 ## How to read the dashboard
 
@@ -87,13 +97,14 @@ All test data is synthetic. It is generated by `scripts/make_fixtures.js` from a
 
 ```
 cost per run          = (input tokens × input price + output tokens × output price) ÷ 1,000,000
+                        (Gemini: output tokens = answer tokens + thinking tokens)
 cost per passing item = total cost of all runs for a setup ÷ total checks passed across those runs
 plan % per passing item = plan meter movement ÷ checks passed
 ```
 
 Thinking tokens are part of the output token count and are billed at the output price. Effort changes how many tokens a model produces, not the price per token, so the cost gap between effort levels comes from token count.
 
-Prices are in `config/prices.json`, not in the code. Each one carries the date it was checked against [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing). When prices change, edit that file and update the date. Every saved test keeps a copy of the prices it used.
+Prices are in `config/prices.json`, not in the code. Each one carries the date it was checked against [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing) or [Google's pricing pages](https://ai.google.dev/gemini-api/docs/pricing). When prices change, edit that file and update the date. Every saved test keeps a copy of the prices it used.
 
 ## Switches
 
@@ -105,9 +116,11 @@ Every feature has an on/off switch. Each one works in the dashboard and in `conf
 | Runs per setup (1 to 5) | 3 | Dashboard, `config/features.json` |
 | API mode | On | Dashboard, `config/features.json` |
 | Meter mode | On | Dashboard, `config/features.json` |
+| Gemini models | On | Dashboard, `config/features.json`. Off skips Gemini rows |
 | Auto-scoring | On | Dashboard, `config/features.json`. Off lets you type scores yourself |
 | Cost-per-passing-item chart | On | Dashboard, `config/features.json` |
 | CSV and JSON export | On | Dashboard, `config/features.json` |
+| Import results | On | Dashboard, `config/features.json` |
 | Demo mode | Off | Dashboard, `config/features.json` |
 | Meter guard percent | 95 | Dashboard, `config/features.json` |
 | Pro features | Off | Placeholder only. Nothing is built. Stays off |
@@ -121,7 +134,7 @@ The tool logs its own opens, tests started, switch changes, exports, and button 
 
 | What | Where | Uploaded to GitHub? |
 |---|---|---|
-| Your API key | `.env.local` | No |
+| Your API keys | `.env.local` | No |
 | Test results | `data/sessions/` | No |
 | Usage log | `data/usage_log.jsonl` | No |
 | Settings | `config/` | Yes (no secrets in them) |
@@ -138,7 +151,7 @@ Want to test a model this tool can't call, such as another vendor's model, or ha
 
 The agent fills in one row per run (model, thinking setting, token counts), adds the model prices from the vendor's official pricing page, and runs `node grade.js`. Results land in a `results` folder: a summary table, a CSV, and a `.json` file.
 
-To see those results in this dashboard, copy that `.json` file into `data/sessions/` and pick it in the Test list. It shows as "Run elsewhere (handoff)".
+To see those results in this dashboard, press **Import results** at the top of the results side and pick that `.json` file. It shows in the Test list as "Run elsewhere (handoff)". The file comes from outside, so the tool does not take its word: every answer is graded again here, and every cost is worked out again from the token counts and the prices in the file.
 
 Prices are never guessed. A model with no price filled in is graded on score only.
 
@@ -147,7 +160,7 @@ Prices are never guessed. A model with no price filled in is graded on score onl
 ```
 npm test
 ```
-Runs the automated checks: answer key, grader, cost math, every switch, a full run end to end, export, a model that rejects the effort setting, and the handoff package.
+Runs the automated checks: answer key, grader, cost math, every switch, a full run end to end, export, a model that rejects the effort setting, the handoff package, Gemini support, and Import.
 
 ```
 npm run reconcile
@@ -164,6 +177,8 @@ Looks through every file that would be uploaded for anything that looks like an 
 - The default task is fairly easy. If every setup scores 10 of 10, the comparison comes down to cost alone, which is still the answer to "what's the cheapest setup that gets it right". A harder task would separate the models more.
 - Three runs give a range, not a guarantee. Results swing between sessions.
 - Meter mode on Windows has not been tested yet by the author. API mode and Meter mode were checked on Linux.
+- Gemini support was built from Google's documentation and checked against a stand-in server that copies the documented request and reply. It has not yet been run against the live Gemini API by the author. If Google's reply differs from its documentation, the row will show the error it got.
+- Gemini rows have a dollar cost but no plan percent. See "Gemini on a plan" above.
 - A model that declines or fails is recorded as a failed run. The tool never quietly swaps in a different model, because that would make the comparison meaningless.
 
 ## License

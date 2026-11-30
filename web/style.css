@@ -123,3 +123,5 @@ ul.checklist li b { color: var(--text); font-weight: 500; }
 [hidden] { display: none !important; }
 .eff { color: var(--text-2); font-size: 0.85em; font-weight: 500; }
 a.btn { text-decoration: none; display: inline-block; }
+.keyrow { margin-top: 10px; }
+.keyrow label { margin-bottom: 4px; }

@@ -56,28 +56,39 @@ function redraw(key, input, fn) {
 
 // ---------- left column ----------
 function drawPills() {
-  redraw("pills", [S.key, S.claudeCode, S.version], () => {
+  redraw("pills", [S.keys, S.features.gemini, S.claudeCode, S.version], () => {
     const cc = S.claudeCode;
     $("pills").innerHTML =
-      `<span class="pill"><span class="dot ${S.key.set ? "good" : "bad"}"></span>API key <b>${S.key.set ? "saved" : "missing"}</b></span>` +
+      `<span class="pill"><span class="dot ${S.keys.anthropic.set ? "good" : "bad"}"></span>Claude key <b>${S.keys.anthropic.set ? "saved" : "missing"}</b></span>` +
+      (S.features.gemini ? `<span class="pill"><span class="dot ${S.keys.google.set ? "good" : "bad"}"></span>Gemini key <b>${S.keys.google.set ? "saved" : "missing"}</b></span>` : "") +
       `<span class="pill"><span class="dot ${cc.found ? "good" : cc.checking ? "warn" : "bad"}"></span>Claude Code <b>${cc.found ? "found" : cc.checking ? "checking" : "not found"}</b></span>` +
       `<span class="pill">v${esc(S.version)}</span>`;
   });
 }
 
+const KEY_INFO = {
+  anthropic: { name: "Claude", placeholder: "sk-ant-...", link: "https://platform.claude.com/", site: "platform.claude.com", what: "Runs the Claude rows in API mode." },
+  google: { name: "Gemini", placeholder: "Gemini API key", link: "https://aistudio.google.com/apikey", site: "aistudio.google.com", what: "Runs the Gemini rows in API mode." },
+};
 function drawKey() {
-  redraw("key-body", [S.key, S.features.apiMode], () => {
-    const k = S.key;
-    $("key-body").innerHTML = k.set
-      ? `<div class="row"><span class="dot good"></span><span class="grow">Key saved, ending in <b>${esc(k.hint)}</b><span class="small">Read from the ${esc(k.source)}.</span></span>
-         ${k.source === ".env.local file" ? `<button class="btn" id="key-clear" data-track="key-remove">Remove</button>` : ""}</div>`
-      : `<p class="hint">Needed for API mode only. Paste your Anthropic API key here. It is saved to a file on this computer that is never uploaded. Get a key at <a href="https://platform.claude.com/" target="_blank" rel="noopener" style="color:var(--accent)">platform.claude.com</a>.</p>
-         <div class="row"><input class="grow" type="password" id="key-input" placeholder="sk-ant-..." autocomplete="off">
-         <button class="btn primary" id="key-save" data-track="key-save">Save</button></div>`;
-    if ($("key-save")) $("key-save").onclick = async () => {
-      try { await api("/api/key", { key: $("key-input").value }); notice = ""; delete drawn["key-body"]; await poll(); } catch (e) { fail(e); }
-    };
-    if ($("key-clear")) $("key-clear").onclick = async () => { try { await api("/api/key", { clear: true }); delete drawn["key-body"]; await poll(); } catch (e) { fail(e); } };
+  const shown = ["anthropic", ...(S.features.gemini ? ["google"] : [])];
+  redraw("key-body", [S.keys, shown], () => {
+    $("key-body").innerHTML = `<p class="hint">Needed for API mode only. A key is saved to a file on this computer that is never uploaded.</p>` + shown.map((id) => {
+      const k = S.keys[id], info = KEY_INFO[id];
+      return k.set
+        ? `<div class="row keyrow"><span class="dot good"></span><span class="grow"><b>${info.name}</b> key saved, ending in <b>${esc(k.hint)}</b><span class="small">Read from the ${esc(k.source)}.</span></span>
+           ${k.source === ".env.local file" ? `<button class="btn" data-key-clear="${id}" data-track="key-remove-${id}">Remove</button>` : ""}</div>`
+        : `<div class="keyrow"><label class="small" for="key-input-${id}"><b>${info.name} key.</b> ${info.what} Get one at <a href="${info.link}" target="_blank" rel="noopener" style="color:var(--accent)">${info.site}</a>.</label>
+           <div class="row"><input class="grow" type="password" id="key-input-${id}" placeholder="${info.placeholder}" autocomplete="off">
+           <button class="btn primary" data-key-save="${id}" data-track="key-save-${id}">Save</button></div></div>`;
+    }).join("");
+    $("key-body").querySelectorAll("[data-key-save]").forEach((b) => { b.onclick = async () => {
+      const id = b.dataset.keySave;
+      try { await api("/api/key", { provider: id, key: $(`key-input-${id}`).value }); notice = ""; drawNotice(); delete drawn["key-body"]; await poll(); } catch (e) { fail(e); }
+    }; });
+    $("key-body").querySelectorAll("[data-key-clear]").forEach((b) => { b.onclick = async () => {
+      try { await api("/api/key", { provider: b.dataset.keyClear, clear: true }); delete drawn["key-body"]; await poll(); } catch (e) { fail(e); }
+    }; });
   });
 }
 
@@ -100,12 +111,12 @@ function drawMatrix() {
       return `<tr data-i="${i}" class="${counted ? "" : "off"}">
         <td><input type="checkbox" ${r.enabled ? "checked" : ""} title="Include this row" data-track="matrix-enable"></td>
         <td style="width:55%"><input type="text" list="model-list" value="${esc(r.model)}" style="width:100%" title="Model name"></td>
-        <td><select title="Effort level">${S.efforts.map((e) => `<option ${e === r.effort ? "selected" : ""}>${e}</option>`).join("")}</select></td>
+        <td><select title="${r.provider === "google" ? "Thinking level" : "Effort level"}">${S.providers[r.provider].efforts.map((e) => `<option ${e === r.effort ? "selected" : ""}>${e}</option>`).join("")}</select></td>
         <td><button class="btn icon" data-del="${i}" title="Remove this row" data-track="matrix-remove">✕</button></td></tr>`;
     }).join("");
     const active = on ? S.matrix.filter((r) => r.enabled).length : Math.min(1, S.matrix.filter((r) => r.enabled).length);
     $("matrix-body").innerHTML =
-      `<p class="hint">One row is one setup: a model plus an effort level. ${on ? "" : "<b>The run matrix switch is off, so only the first ticked row runs.</b>"}</p>
+      `<p class="hint">One row is one setup: a model plus an effort level (Gemini calls it thinking level). ${on ? "" : "<b>The run matrix switch is off, so only the first ticked row runs.</b>"}</p>
        <datalist id="model-list">${Object.keys(S.prices.models).map((m) => `<option value="${esc(m)}">${esc(modelLabel(m))}</option>`).join("")}</datalist>
        <table class="matrix"><tbody>${rows}</tbody></table>
        <div class="row" style="margin-top:8px">
@@ -130,16 +141,24 @@ function drawRun() {
   if (!modes.includes(mode)) mode = modes[0] || null;
   const live = S.running && view && view.id === S.activeId ? view : null;
   const done = live ? live.runs.filter((r) => !["queued", "running"].includes(r.status)).length : 0;
-  redraw("run-body", [modes, mode, meterSource, S.running, S.key.set, S.claudeCode, S.features.meterGuardPct, done, live?.runs.length, S.matrix.filter((r) => r.enabled).length], () => {
+  redraw("run-body", [modes, mode, meterSource, S.running, S.keys, S.features.gemini, S.claudeCode, S.features.meterGuardPct, done, live?.runs.length, S.matrix.filter((r) => r.enabled).map((r) => r.provider)], () => {
     if (!mode) { $("run-body").innerHTML = `<p class="hint">Every mode is switched off. Turn on API mode, Meter mode or Demo mode below.</p>`; return; }
     const about = {
-      api: "Pays per token with your API key. Token counts come straight from the API, so the dollar figures are exact.",
-      meter: "Runs on your Claude plan through Claude Code, and reads how far your plan usage meter moved.",
+      api: "Pays per token with your API keys. Token counts come straight from the API, so the dollar figures are exact.",
+      meter: "Runs on your Claude plan through Claude Code, and reads how far your plan usage meter moved. Claude rows only.",
       demo: "Practice mode. Made-up numbers, no cost. Good for trying the buttons.",
     }[mode];
     let blocker = "";
-    if (S.matrix.filter((r) => r.enabled).length === 0) blocker = "Tick at least one setup above.";
-    else if (mode === "api" && !S.key.set) blocker = "Paste your API key in step 1 first.";
+    let heads = "";
+    const ticked = S.matrix.filter((r) => r.enabled);
+    const geminiTicked = ticked.filter((r) => r.provider === "google").length;
+    // Rows that will really run in this mode.
+    const runnable = ticked.filter((r) => r.provider !== "google" || (S.features.gemini && mode !== "meter"));
+    if (ticked.length === 0) blocker = "Tick at least one setup above.";
+    else if (runnable.length === 0) blocker = mode === "meter" ? "Meter mode reads a Claude plan. Gemini rows run in API mode." : "The Gemini models switch is off. Turn it on below, or tick a Claude row.";
+    else if (mode === "api" && runnable.some((r) => r.provider === "anthropic") && !S.keys.anthropic.set) blocker = "Paste your Claude key in step 1 first, or untick the Claude rows.";
+    else if (mode === "api" && runnable.some((r) => r.provider === "google") && !S.keys.google.set) blocker = "Paste your Gemini key in step 1 first, or untick the Gemini rows.";
+    if (!blocker && geminiTicked && runnable.length < ticked.length) heads = `${geminiTicked} Gemini row${geminiTicked > 1 ? "s" : ""} will be skipped${mode === "meter" ? ": Meter mode reads a Claude plan" : ": the Gemini models switch is off"}.`;
     else if (mode === "meter" && !S.claudeCode.found) blocker = S.claudeCode.checking ? "Looking for Claude Code…" : "Claude Code was not found on this computer. Install it, or use the paste-by-hand option below.";
     const meterExtras = mode !== "meter" ? "" : `
       <div class="row" style="margin-bottom:8px">
@@ -154,11 +173,11 @@ function drawRun() {
       ${S.claudeCode.found ? "" : `<button class="btn" id="cc-recheck" data-track="claude-code-recheck" style="margin-bottom:8px">Look for Claude Code again</button>`}`;
     const pasteForm = mode !== "meter" ? "" : `
       <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Or run one by hand and paste the answer</summary>
-        <p class="hint">Copy the task, run it in the Claude app with the model and effort you pick here, then paste the answer back. Write down your plan meter percent before and after.</p>
+        <p class="hint">Copy the task, run it in the Claude or Gemini app with the model and effort you pick here, then paste the answer back. Write down your plan meter percent before and after if the app shows one.</p>
         <button class="btn" id="paste-copy" data-track="paste-copy-task">Copy the task</button>
         <div class="row" style="margin:8px 0">
           <input type="text" id="paste-model" list="model-list" placeholder="model" class="grow" value="claude-haiku-5-5">
-          <select id="paste-effort">${S.efforts.map((e) => `<option ${e === "medium" ? "selected" : ""}>${e}</option>`).join("")}</select>
+          <select id="paste-effort">${[...new Set(Object.values(S.providers).flatMap((p) => p.efforts))].map((e) => `<option ${e === "medium" ? "selected" : ""}>${e}</option>`).join("")}</select>
         </div>
         <div class="row" style="margin-bottom:8px">
           <input type="number" id="paste-before" placeholder="meter % before" class="grow" min="0" max="100" step="0.1">
@@ -176,7 +195,7 @@ function drawRun() {
            <div class="progress"><div style="width:${live && live.runs.length ? (done / live.runs.length) * 100 : 0}%"></div></div>
            <p class="status-line">${live ? `${done} of ${live.runs.length} runs done` : "Starting…"}</p>`
         : `<button class="btn big primary" id="run-start" data-track="run-start" ${blocker ? "disabled" : ""}>Start test</button>
-           ${blocker ? `<p class="status-line">${esc(blocker)}</p>` : ""}`}
+           ${blocker || heads ? `<p class="status-line">${esc(blocker || heads)}</p>` : ""}`}
       ${pasteForm}`;
     $("run-body").querySelectorAll("[data-mode]").forEach((b) => { b.onclick = () => { mode = b.dataset.mode; localStorage.setItem("mst-mode", mode); delete drawn["run-body"]; drawRun(); }; });
     if ($("run-start")) $("run-start").onclick = async () => {
@@ -217,16 +236,32 @@ function drawSwitches() {
 
 // ---------- right column ----------
 function drawSessionBar() {
-  redraw("session-bar", [S.sessions, viewId, S.features.export, view?.status, view?.statusNote, view?.notes, S.running], () => {
-    if (S.sessions.length === 0) { $("session-bar").hidden = true; return; }
+  redraw("session-bar", [S.sessions, viewId, S.features.export, S.features.importResults, view?.status, view?.statusNote, view?.notes, S.running], () => {
+    const canImport = S.features.importResults;
+    if (S.sessions.length === 0 && !canImport) { $("session-bar").hidden = true; return; }
     $("session-bar").hidden = false;
-    const opts = S.sessions.map((s) => `<option value="${s.id}" ${s.id === viewId ? "selected" : ""}>${esc(when(s.startedAt))} · ${MODE_NAMES[s.mode] || s.mode} · ${s.setups} setup${s.setups === 1 ? "" : "s"} · ${esc(s.status)}</option>`).join("");
+    const opts = S.sessions.map((s) => `<option value="${s.id}" ${s.id === viewId ? "selected" : ""}>${esc(when(s.startedAt))} · ${MODE_NAMES[s.mode] || esc(s.mode)} · ${s.setups} setup${s.setups === 1 ? "" : "s"} · ${esc(s.status)}</option>`).join("");
     const notes = [view?.statusNote, ...(view?.notes || [])].filter(Boolean);
     $("session-bar").innerHTML = `
-      <div class="row"><b>Test</b><select id="session-pick" class="grow" data-track="session-pick">${opts}</select>
-        ${S.features.export && viewId ? `<a class="btn" href="/api/export/${viewId}.csv" data-track="export-csv">Export CSV</a><a class="btn" href="/api/export/${viewId}.json" data-track="export-json">Export JSON</a>` : ""}</div>
+      <div class="row"><b>Test</b>
+        ${S.sessions.length ? `<select id="session-pick" class="grow" data-track="session-pick">${opts}</select>` : `<span class="grow hint" style="margin:0">No tests yet.</span>`}
+        ${S.features.export && viewId ? `<a class="btn" href="/api/export/${viewId}.csv" data-track="export-csv">Export CSV</a><a class="btn" href="/api/export/${viewId}.json" data-track="export-json">Export JSON</a>` : ""}
+        ${canImport ? `<button class="btn" id="import-btn" data-track="import-results" title="Bring in the .json results file from a test run somewhere else with the handoff package">Import results</button><input type="file" id="import-file" accept=".json,application/json" hidden>` : ""}</div>
       ${notes.map((n) => `<p class="status-line">${esc(n)}</p>`).join("")}`;
-    $("session-pick").onchange = async () => { viewId = $("session-pick").value; followActive = false; view = null; await poll(); };
+    if ($("session-pick")) $("session-pick").onchange = async () => { viewId = $("session-pick").value; followActive = false; view = null; await poll(); };
+    if ($("import-btn")) {
+      $("import-btn").onclick = () => $("import-file").click();
+      $("import-file").onchange = async () => {
+        const file = $("import-file").files[0];
+        if (!file) return;
+        try {
+          let data;
+          try { data = JSON.parse(await file.text()); } catch { throw new Error("That file could not be read. Pick the .json file from the handoff package's results folder."); }
+          const r = await api("/api/import", data);
+          viewId = r.id; followActive = false; view = null; notice = ""; drawNotice(); delete drawn["session-bar"]; await poll();
+        } catch (e) { fail(e); }
+      };
+    }
   });
 }
 

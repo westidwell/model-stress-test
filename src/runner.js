@@ -1,11 +1,12 @@
 // Runs a test session: every enabled setup, N times each, one result record per run.
 import crypto from "node:crypto";
-import { loadFeatures, loadMatrix, loadPrices, loadTask, getApiKey, VERSION } from "./config.js";
+import { loadFeatures, loadMatrix, loadPrices, loadTask, getApiKey, providerOf, PROVIDERS, VERSION } from "./config.js";
 import { computeCost, priceFor } from "./cost.js";
 import { scoreOutput } from "./scorer.js";
 import { saveSession } from "./store.js";
 import { logEvent } from "./usage_log.js";
 import { runApi } from "./providers/api.js";
+import { runGemini } from "./providers/gemini.js";
 import { runClaudeCode, pingMeter } from "./providers/claude_code.js";
 import { runDemo } from "./providers/demo.js";
 
@@ -19,6 +20,17 @@ const newId = () => `${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 1
 
 function buildSession({ mode, meterSource, features, matrix, prices, task }) {
   let rows = matrix.filter((r) => r.enabled);
+  const notes = [];
+  // Gemini rows need the Gemini switch on, and they only run with a key (API
+  // mode) or as practice (Demo mode). Meter mode reads a Claude plan only.
+  const gemini = rows.filter((r) => providerOf(r.model) === "google");
+  if (gemini.length && !features.gemini) {
+    rows = rows.filter((r) => !gemini.includes(r));
+    notes.push(`Skipped ${gemini.length} Gemini setup${gemini.length > 1 ? "s" : ""}: the Gemini models switch is off.`);
+  } else if (gemini.length && mode === "meter") {
+    rows = rows.filter((r) => !gemini.includes(r));
+    notes.push(`Skipped ${gemini.length} Gemini setup${gemini.length > 1 ? "s" : ""}: Meter mode reads a Claude plan. Gemini rows run in API mode.`);
+  }
   if (!features.runMatrix) rows = rows.slice(0, 1); // matrix switched off: first row only
   const setups = rows.map((r, i) => ({ id: `s${i + 1}`, model: r.model, effort: r.effort }));
   const runs = [];
@@ -33,7 +45,7 @@ function buildSession({ mode, meterSource, features, matrix, prices, task }) {
     task: { name: task.name, hash: task.hash },
     runsPerSetup: features.runsPerSetup, autoScoring: features.autoScoring, meterGuardPct: features.meterGuardPct,
     prices: { source: prices.source, models: Object.fromEntries(setups.map((s) => [s.model, priceFor(prices, s.model)]).filter(([, p]) => p)) },
-    setups, runs, meterReadings: [], notes: [],
+    setups, runs, meterReadings: [], notes,
   };
 }
 
@@ -63,7 +75,8 @@ async function runOne(session, run, task, ctx) {
   const common = { model: run.model, effort: run.effort, prompt: task.prompt, signal: ctx.controller.signal };
   let result;
   try {
-    if (session.mode === "api") result = await runApi({ ...common, apiKey: ctx.apiKey, baseURL: ctx.baseURL });
+    if (session.mode === "api" && providerOf(run.model) === "google") result = await runGemini({ ...common, apiKey: ctx.googleKey, baseURL: ctx.googleBaseURL });
+    else if (session.mode === "api") result = await runApi({ ...common, apiKey: ctx.apiKey, baseURL: ctx.baseURL });
     else if (session.mode === "meter") result = await runClaudeCode(common);
     else result = await runDemo({ ...common, answerKey: task.answerKey, runIndex: run.runIndex, seed: ctx.demoSeed, delayMs: ctx.demoDelayMs });
   } catch (e) {
@@ -170,14 +183,21 @@ export function startSession({ mode, meterSource = "auto", overrides = {} }) {
   if (mode === "meter" && !features.meterMode) throw new Error("Meter mode is switched off.");
   if (mode === "demo" && !features.demoMode) throw new Error("Demo mode is switched off.");
   if (!["api", "meter", "demo"].includes(mode)) throw new Error("Unknown mode.");
-  const { key } = getApiKey();
-  const apiKey = overrides.apiKey ?? key;
-  if (mode === "api" && !apiKey) throw new Error("No API key yet. Paste one in first.");
+  const apiKey = overrides.apiKey ?? getApiKey("anthropic").key;
+  const googleKey = overrides.googleKey ?? getApiKey("google").key;
   const task = loadTask();
   const session = buildSession({ mode, meterSource, features, matrix: loadMatrix(), prices: loadPrices(), task });
-  if (session.setups.length === 0) throw new Error("No setups are switched on. Tick at least one row.");
+  if (session.setups.length === 0) throw new Error(session.notes[0] || "No setups are switched on. Tick at least one row.");
+  if (mode === "api") {
+    // Each maker's rows need that maker's key.
+    const have = { anthropic: apiKey, google: googleKey };
+    for (const provider of new Set(session.setups.map((s) => providerOf(s.model)))) {
+      if (!have[provider]) throw new Error(`No ${PROVIDERS[provider].label} API key yet. Paste one in first, or untick the ${PROVIDERS[provider].label} rows.`);
+    }
+  }
 
   const ctx = { controller: new AbortController(), apiKey, baseURL: overrides.baseURL,
+    googleKey, googleBaseURL: overrides.googleBaseURL,
     demoSeed: overrides.demoSeed, demoDelayMs: overrides.demoDelayMs };
   active = { session, controller: ctx.controller, meterWait: null };
   saveSession(session);

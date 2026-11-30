@@ -6,9 +6,10 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
-  ROOT, DATA_DIR, EFFORTS, FEATURE_LIST, VERSION, loadFeatures, saveFeatures, loadMatrix, saveMatrix,
+  ROOT, DATA_DIR, EFFORTS, ALL_EFFORTS, PROVIDERS, providerOf, FEATURE_LIST, VERSION, loadFeatures, saveFeatures, loadMatrix, saveMatrix,
   loadPrices, keyStatus, saveApiKey, clearApiKey, loadTask,
 } from "./config.js";
+import { importSession } from "./import.js";
 import { CHECKLIST } from "./scorer.js";
 import { listSessions, loadSession, saveSession } from "./store.js";
 import { summarizeSession } from "./summary.js";
@@ -67,7 +68,11 @@ function state() {
   return {
     version: VERSION,
     features, featureList: FEATURE_LIST, efforts: EFFORTS, checklist: CHECKLIST,
-    matrix: loadMatrix(), prices: publicPrices(), key: keyStatus(), claudeCode,
+    matrix: loadMatrix().map((r) => ({ ...r, provider: providerOf(r.model) })), prices: publicPrices(),
+    // Key status only: whether a key is saved and its last four characters. Never the key.
+    key: keyStatus("anthropic"), keys: Object.fromEntries(Object.keys(PROVIDERS).map((p) => [p, keyStatus(p)])),
+    providers: Object.fromEntries(Object.entries(PROVIDERS).map(([id, p]) => [id, { label: p.label, efforts: p.efforts }])),
+    claudeCode,
     running: isRunning(),
     activeId: act?.id ?? null,
     meterPrompt: pendingMeterPrompt(),
@@ -142,8 +147,9 @@ async function handleApi(req, res, url) {
       return send(res, 200, { matrix: rows });
     }
     case "/api/key": {
-      if (body.clear) { clearApiKey(); logEvent("key_cleared"); } else { saveApiKey(body.key); logEvent("key_saved"); }
-      return send(res, 200, { key: keyStatus() });
+      const provider = body.provider === "google" ? "google" : "anthropic";
+      if (body.clear) { clearApiKey(provider); logEvent("key_cleared", { provider }); } else { saveApiKey(body.key, provider); logEvent("key_saved", { provider }); }
+      return send(res, 200, { key: keyStatus(provider) });
     }
     case "/api/run/start": {
       const { session } = startSession({ mode: body.mode, meterSource: body.meterSource === "manual" ? "manual" : "auto" });
@@ -155,7 +161,7 @@ async function handleApi(req, res, url) {
       return send(res, 200, { accepted: answerMeterPrompt(body.value ?? null) });
     case "/api/run/paste": {
       if (!loadFeatures().meterMode) throw new Error("Meter mode is switched off.");
-      if (!body.model || !EFFORTS.includes(body.effort)) throw new Error("Pick a model and an effort level.");
+      if (!body.model || !ALL_EFFORTS.includes(body.effort)) throw new Error("Pick a model and an effort level.");
       if (!String(body.output || "").trim()) throw new Error("Paste the model's answer first.");
       const s = recordManualRun(body);
       return send(res, 200, { id: s.id });
@@ -173,6 +179,11 @@ async function handleApi(req, res, url) {
       const event = body.event === "app_open" ? "app_open" : "click";
       logEvent(event, event === "click" ? { target: String(body.target || "").slice(0, 60), x: body.x, y: body.y } : {});
       return send(res, 200, { ok: true });
+    }
+    case "/api/import": {
+      if (!loadFeatures().importResults) return send(res, 403, { error: "Import is switched off." });
+      const s = importSession(body);
+      return send(res, 200, { id: s.id });
     }
     case "/api/claude-code/recheck":
       await refreshClaudeCode();

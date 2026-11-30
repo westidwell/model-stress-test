@@ -102,6 +102,6 @@ Give the whole folder back. The grader writes three files into `results/`:
 
 - `summary.md`: the table to read, best value first.
 - `results.csv`: one row per run, with every check.
-- a `.json` file: the same results in the format the Model Stress Test dashboard opens.
+- a `.json` file: the same results in the format the Model Stress Test dashboard takes in with its Import results button.
 
 In your report, lead with the best-value setup and say plainly if any rule above could not be followed.

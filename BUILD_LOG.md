@@ -9,6 +9,7 @@ Decisions are written here when they are made: what was decided, why, and what w
 | 2026-11-28 02:06 | Claude Opus 5.5 | default | Read the spec, asked setup question 1. The session started on Opus because Fable could not be selected from inside the session. |
 | 2026-11-28 02:14 onward | Claude Fable 5.2 | high | The whole build, after the owner switched the session to Fable. No sub-agents were used. No step-up to xhigh was needed (see Milestone checks). |
 | 2026-11-28 19:15 | Claude Fable 5.2 | high | v1.1.0: the handoff package (run the test in another harness). No sub-agents. |
+| 2026-11-30 19:16 | Claude Fable 5.2 | high | v1.2.0: Gemini models in API mode, and the Import button. One helper agent was used only to fetch and read Google's documentation pages, because this build environment could not open them directly. |
 
 ## Answers to the open questions
 
@@ -79,6 +80,27 @@ The grader writes its results in the same format the dashboard saves, so a hando
 No on/off switch: the kit runs outside the tool, so there is nothing in the tool to switch.
 Rejected: shipping a second copy of the grader in another language (two graders can disagree), and an import button in the dashboard (deferred to the Gemini mode work).
 
+**17. Gemini models run in API mode, next to Claude (v1.2.0).**
+The owner chose this on 2026-11-28 and asked for it to start after the plan reset. The plan meter was read first: 1%, no overage.
+How it works: a model name that starts with `gemini` is sent to Google's Gemini API; everything else goes to Claude. Both can be in one test. The Gemini calls use plain HTTPS with no added library, so the tool still has one dependency.
+What was checked in Google's documentation on 2026-11-30 (ai.google.dev): the address (`/v1beta/models/{model}:generateContent`), the key header (`x-goog-api-key`), the thinking setting (`generationConfig.thinkingConfig.thinkingLevel`, values minimal, low, medium, high, with some models not taking minimal), and the token report (`promptTokenCount`, `candidatesTokenCount`, `thoughtsTokenCount`, `cachedContentTokenCount`, `totalTokenCount`). Google's thinking page says "response pricing is the sum of output tokens and thinking tokens", so the tool adds the two.
+Guard: the documentation does not say in so many words that the answer count leaves out thinking. So the tool checks the API's own total on every run. If the total only adds up when the answer count already holds the thinking, it does not add thinking a second time, and it says so on the row.
+Each maker has its own effort levels. The tool does not map Claude's xhigh or max onto Gemini, because that would be a guess. A level the maker does not have falls back to medium in the setup list; a level one model does not take is retried without it and flagged, the same rule as for Claude.
+Sampling settings and an output limit are not sent to Gemini: Google's guidance for its current models is to leave them out.
+Rejected: Google's SDK (a second dependency for one call), the newer Interactions API (its token report is not shown in the pages read), and streaming (not needed to read the final counts).
+
+**18. Gemini prices, and prices that change on a date.**
+From Google's pages on 2026-11-30: Gemini 3.1 Flash-Lite $0.25 / $1.50, Gemini 3.5 Flash $1.50 / $9.00, Gemini 3.1 Pro preview $2 / $12 (double-priced tier above 200,000 prompt tokens), Gemini 3.8 Flash $0.75 / $3.75 introductory through 2026-12-31 then $1.50 / $7.50, Gemini 4 Argon $2 / $10 introductory through 2026-11-30 then $4 / $20.
+Because two of these change on known dates, a price entry can now list `changes` with a start date, and the tool uses the price in force on the day of the run. The saved test keeps the price it actually used.
+Caveats, stated plainly: the Argon and 3.8 Flash prices come from their own announcement pages, not from the main pricing table, which did not list them when read. Google gives no cached-input price for 3.8 Flash; if Google caches a repeated prompt on that model, the tool uses its fallback of one tenth of the input price. The date a price changes is compared in UTC.
+
+**19. No Gemini plan mode (not built, on purpose).**
+The owner has a Google AI Ultra plan and asked whether the test can run on it. Checked: Google's plans are used through Google's command line tool and apps, and its quota is counted in model requests per day (Google's CLI documentation lists 2,000 a day for AI Ultra), not as a percent meter. So there is no meter to read the way Claude's is, and on that plan a run that thinks hard uses the same quota as one that does not.
+A one-button Gemini plan mode would have to drive Google's command line tool, whose settings for model, thinking level, tools and system prompt could not be tried here (no Google sign-in in the build environment). Building it blind would mean shipping something untested, so it is left out. The handoff package plus the new Import button covers the same need today: a Gemini agent runs the test on the plan, and the results come into the dashboard.
+
+**20. Import button.**
+Brings a handoff results file into the dashboard. The file comes from outside, so only known fields are copied, sizes are capped, each answer is graded again with this tool's answer key, and each cost is worked out again from the token counts and the prices in the file. A score or cost written in the file is ignored. It has its own switch.
+
 ## Milestone checks (cost math)
 
 Rule: before each milestone, recompute cost from raw token counts and compare with the dashboard total. More than 1% apart means stop and fix.
@@ -91,20 +113,26 @@ Rule: before each milestone, recompute cost from raw token counts and compare wi
 | API mode against a stand-in API server | 3 | matches | matches | 0.00% | Pass |
 | Real Meter mode run, Haiku 5.5 medium | 1 | $0.0028545 | $0.0028545 | 0.00% | Pass. Claude Code's own figure was also $0.0028545 |
 | Handoff grader vs hand arithmetic and vs the dashboard's math check (made-up answers) | 9 | $0.207 | $0.207 | 0.00% | Pass |
+| Gemini and Claude in one test, against stand-in servers for both APIs | 6 | matches | matches | 0.00% | Pass |
+| Gemini cost vs hand arithmetic (1,500 in, 400 answer + 1,200 thinking out, at $4 / $20) | 1 | $0.038000 | $0.038000 | 0.00% | Pass |
+| Imported handoff file, re-priced here | 9 | $0.207 | $0.207 | 0.00% | Pass |
 
 The math reconciled on the first try at every milestone, so no fix and no step-up to xhigh was needed.
 
 ## What was tested, and what was not
 
 Tested:
-- 24 automated checks pass (`npm test`).
+- 31 automated checks pass (`npm test`).
 - One real run through Claude Code: Haiku 5.5 at medium, scored 10 of 10, cost matched Claude Code's figure to the cent.
 - The meter guard, live.
 - API mode's request shape, token reading, cost, and the effort-rejected path, against a stand-in server that speaks the Claude API's streaming format.
 
 - The handoff package, run from outside the repo with made-up answers: graded, priced, and opened in the dashboard.
+- Gemini API mode against a stand-in server built from Google's documented request and reply: a normal run, a thinking level the model rejects, a cached prompt, a cut-off answer, a declined answer, an unknown model, a bad key, and no connection.
+- The dashboard in a real browser: both key boxes, Gemini levels on Gemini rows, the start checks, and Import with a good file and a bad file.
 
 Not tested:
+- Gemini API mode against the live Gemini API. No Google key was available in the build environment, and Google's API address is not reachable from it. The first real Gemini run happens when the owner pastes a Google key.
 - The handoff package in a real Gemini harness. No Gemini model was called in the build.
 - API mode against the live Claude API. No API key was available in the build environment. The first real API run happens when the owner pastes a key.
 - The full six-setup matrix on real models. Held back so the build would not spend the owner's plan or money without a yes.

@@ -6,8 +6,18 @@
 // at the output price. Cache tokens only show up in Meter mode (Claude Code
 // caches its own setup text); in API mode they are zero.
 
-export function priceFor(prices, model) {
-  return prices?.models?.[model] ?? null;
+// A price entry can list changes that start on a known date, for example the end
+// of an introductory price:  "changes": [{ "from": "2027-01-01", "input_per_mtok": 1.5, ... }]
+// This returns the price in force on the given day (today unless told otherwise).
+export function priceFor(prices, model, onDate = new Date().toISOString().slice(0, 10)) {
+  const entry = prices?.models?.[model];
+  if (!entry) return null;
+  const { changes, ...price } = entry;
+  const due = (Array.isArray(changes) ? changes : [])
+    .filter((c) => c && typeof c.from === "string" && c.from <= onDate)
+    .sort((a, b) => (a.from < b.from ? -1 : 1));
+  for (const { from, ...patch } of due) Object.assign(price, patch, { price_effective_from: from });
+  return price;
 }
 
 export function promptTokens(usage) {

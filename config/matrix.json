@@ -1,11 +1,15 @@
 {
-  "_help": "One row per setup to test. effort can be: low, medium, high, xhigh, max. Set enabled to false to skip a row.",
+  "_help": "One row per setup to test. For Claude models effort can be: low, medium, high, xhigh, max. For Gemini models (thinking level) it can be: minimal, low, medium, high. Set enabled to false to skip a row. The Gemini rows start switched off; tick them when you have a Google key.",
   "rows": [
     { "model": "claude-haiku-5-5", "effort": "medium", "enabled": true },
     { "model": "claude-haiku-5-5", "effort": "max", "enabled": true },
     { "model": "claude-sonnet-5-5", "effort": "medium", "enabled": true },
     { "model": "claude-opus-5-5", "effort": "medium", "enabled": true },
     { "model": "claude-opus-5-5", "effort": "max", "enabled": true },
-    { "model": "claude-fable-5-2", "effort": "high", "enabled": true }
+    { "model": "claude-fable-5-2", "effort": "high", "enabled": true },
+    { "model": "gemini-3.1-flash-lite", "effort": "medium", "enabled": false },
+    { "model": "gemini-3.8-flash", "effort": "medium", "enabled": false },
+    { "model": "gemini-4-argon", "effort": "medium", "enabled": false },
+    { "model": "gemini-4-argon", "effort": "high", "enabled": false }
   ]
 }

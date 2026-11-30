@@ -1,7 +1,7 @@
 {
   "name": "model-stress-test",
-  "version": "1.1.0",
-  "description": "Which Claude model and effort level gives the most useful work per dollar, and per percent of plan usage?",
+  "version": "1.2.0",
+  "description": "Which Claude or Gemini model and effort level gives the most useful work per dollar, and per percent of plan usage?",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test tests/unit.test.js tests/e2e.test.js tests/handoff.test.js",
+    "test": "node --test tests/unit.test.js tests/e2e.test.js tests/handoff.test.js tests/gemini.test.js",
     "fixtures": "node scripts/make_fixtures.js",
     "reconcile": "node scripts/reconcile.js",
     "scan": "node scripts/scan_repo.js",

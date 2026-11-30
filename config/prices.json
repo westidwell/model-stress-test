@@ -1,61 +1,128 @@
 {
-  "_help": "Prices in US dollars per one million tokens. Update these when Anthropic changes prices, and change pulled_on to the day you checked.",
-  "source": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "_help": "Prices in US dollars per one million tokens. Update these when a price changes, and change pulled_on to the day you checked. A model can list known future changes under \"changes\", each with the date it starts; the tool uses the price in force on the day of the run.",
+  "source": "https://platform.claude.com/docs/en/about-claude/pricing and https://ai.google.dev/gemini-api/docs/pricing",
   "currency": "USD",
   "models": {
     "claude-haiku-5-5": {
       "label": "Haiku 5.5",
       "pulled_on": "2026-11-27",
-      "input_per_mtok": 0.10,
-      "output_per_mtok": 0.50,
+      "input_per_mtok": 0.1,
+      "output_per_mtok": 0.5,
       "cache_write_5m_per_mtok": 0.125,
-      "cache_write_1h_per_mtok": 0.20,
+      "cache_write_1h_per_mtok": 0.2,
       "cache_read_per_mtok": 0.01,
       "long_prompt": {
         "_help": "Haiku 5.5 costs more when one prompt is over 100,000 tokens.",
         "over_prompt_tokens": 100000,
-        "input_per_mtok": 0.50,
-        "output_per_mtok": 2.50,
+        "input_per_mtok": 0.5,
+        "output_per_mtok": 2.5,
         "cache_write_5m_per_mtok": 0.625,
-        "cache_write_1h_per_mtok": 1.00,
+        "cache_write_1h_per_mtok": 1.0,
         "cache_read_per_mtok": 0.05
       }
     },
     "claude-sonnet-5-5": {
       "label": "Sonnet 5.5",
       "pulled_on": "2026-11-27",
-      "input_per_mtok": 2.00,
-      "output_per_mtok": 10.00,
-      "cache_write_5m_per_mtok": 2.50,
-      "cache_write_1h_per_mtok": 4.00,
-      "cache_read_per_mtok": 0.10
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 10.0,
+      "cache_write_5m_per_mtok": 2.5,
+      "cache_write_1h_per_mtok": 4.0,
+      "cache_read_per_mtok": 0.1
     },
     "claude-opus-5-5": {
       "label": "Opus 5.5",
       "pulled_on": "2026-11-27",
-      "input_per_mtok": 4.00,
-      "output_per_mtok": 20.00,
-      "cache_write_5m_per_mtok": 5.00,
-      "cache_write_1h_per_mtok": 8.00,
-      "cache_read_per_mtok": 0.20
+      "input_per_mtok": 4.0,
+      "output_per_mtok": 20.0,
+      "cache_write_5m_per_mtok": 5.0,
+      "cache_write_1h_per_mtok": 8.0,
+      "cache_read_per_mtok": 0.2
     },
     "claude-fable-5-2": {
       "label": "Fable 5.2",
       "pulled_on": "2026-11-27",
-      "input_per_mtok": 8.00,
-      "output_per_mtok": 40.00,
-      "cache_write_5m_per_mtok": 10.00,
-      "cache_write_1h_per_mtok": 16.00,
-      "cache_read_per_mtok": 0.20
+      "input_per_mtok": 8.0,
+      "output_per_mtok": 40.0,
+      "cache_write_5m_per_mtok": 10.0,
+      "cache_write_1h_per_mtok": 16.0,
+      "cache_read_per_mtok": 0.2
     },
     "claude-haiku-4-5": {
       "label": "Haiku 4.5 (older)",
       "pulled_on": "2026-11-27",
-      "input_per_mtok": 1.00,
-      "output_per_mtok": 5.00,
+      "input_per_mtok": 1.0,
+      "output_per_mtok": 5.0,
       "cache_write_5m_per_mtok": 1.25,
-      "cache_write_1h_per_mtok": 2.00,
-      "cache_read_per_mtok": 0.10
+      "cache_write_1h_per_mtok": 2.0,
+      "cache_read_per_mtok": 0.1
+    },
+    "gemini-3.1-flash-lite": {
+      "label": "Gemini 3.1 Flash-Lite",
+      "provider": "google",
+      "pulled_on": "2026-11-30",
+      "input_per_mtok": 0.25,
+      "output_per_mtok": 1.5,
+      "cache_read_per_mtok": 0.025
+    },
+    "gemini-3.5-flash": {
+      "label": "Gemini 3.5 Flash",
+      "provider": "google",
+      "pulled_on": "2026-11-30",
+      "input_per_mtok": 1.5,
+      "output_per_mtok": 9.0,
+      "cache_read_per_mtok": 0.15
+    },
+    "gemini-3.8-flash": {
+      "label": "Gemini 3.8 Flash",
+      "provider": "google",
+      "pulled_on": "2026-11-30",
+      "_note": "Introductory price through 2026-12-31, standard price from 2027-01-01 (Google's Gemini 3.8 page). Google's page gives no cached-input price for this model, so the tool uses its fallback of one tenth of the input price if Google caches a repeated prompt.",
+      "input_per_mtok": 0.75,
+      "output_per_mtok": 3.75,
+      "changes": [
+        {
+          "from": "2027-01-01",
+          "input_per_mtok": 1.5,
+          "output_per_mtok": 7.5
+        }
+      ]
+    },
+    "gemini-3.1-pro-preview": {
+      "label": "Gemini 3.1 Pro (preview)",
+      "provider": "google",
+      "pulled_on": "2026-11-30",
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 12.0,
+      "cache_read_per_mtok": 0.2,
+      "long_prompt": {
+        "_help": "Costs more when one prompt is over 200,000 tokens.",
+        "over_prompt_tokens": 200000,
+        "input_per_mtok": 4.0,
+        "output_per_mtok": 18.0,
+        "cache_read_per_mtok": 0.4
+      }
+    },
+    "gemini-4-argon": {
+      "label": "Gemini 4 Argon",
+      "provider": "google",
+      "pulled_on": "2026-11-30",
+      "_note": "Introductory price through 2026-11-30, standard price from 2026-12-01 (Google's Gemini 4 Argon page).",
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 10.0,
+      "cache_read_per_mtok": 0.1,
+      "changes": [
+        {
+          "from": "2026-12-01",
+          "input_per_mtok": 4.0,
+          "output_per_mtok": 20.0,
+          "cache_read_per_mtok": 0.2
+        }
+      ]
     }
+  },
+  "sources": {
+    "claude": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "gemini": "https://ai.google.dev/gemini-api/docs/pricing"
   }
 }

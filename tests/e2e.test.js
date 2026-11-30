@@ -49,7 +49,8 @@ test("the dashboard page and state load", async () => {
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Model Stress Test/);
   const s = (await json(await get("/api/state"))).body;
-  assert.equal(s.matrix.length, 6);
+  assert.equal(s.matrix.length, 10, "6 Claude rows, plus 4 Gemini rows that start unticked");
+  assert.equal(s.matrix.filter((r) => r.enabled).length, 6);
   assert.equal(s.features.runsPerSetup, 3);
   assert.equal(s.key.set, false);
 });
@@ -84,7 +85,7 @@ test("every switch works from the dashboard and from the config file", async () 
   assert.equal((await post("/api/run/paste", { model: "m", effort: "low", output: "x" })).status, 400);
   await post("/api/features", { apiMode: true, meterMode: true });
   // With API mode on but no key, the tool says so in plain words.
-  assert.match((await json(await post("/api/run/start", { mode: "api" }))).body.error, /No API key/);
+  assert.match((await json(await post("/api/run/start", { mode: "api" }))).body.error, /No Claude API key yet/);
 });
 
 test("a full run finishes, scores, prices and reconciles", async () => {
@@ -188,40 +189,7 @@ test("a pasted-by-hand run is scored and gets a plan percent per passing item", 
 });
 
 // ---- API mode against a stand-in for the Claude API ----
-function sse(res, events) {
-  res.writeHead(200, { "content-type": "text/event-stream" });
-  for (const e of events) res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
-  res.end();
-}
-function fakeClaudeApi({ answer }) {
-  const seen = [];
-  const srv = http.createServer((req, res) => {
-    let raw = "";
-    req.on("data", (c) => { raw += c; });
-    req.on("end", () => {
-      const body = JSON.parse(raw);
-      seen.push(body);
-      if (body.model === "no-such-model") {
-        res.writeHead(404, { "content-type": "application/json" });
-        return res.end(JSON.stringify({ type: "error", error: { type: "not_found_error", message: "model: no-such-model" } }));
-      }
-      if (body.model === "old-model" && body.output_config) {
-        res.writeHead(400, { "content-type": "application/json" });
-        return res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "this model does not support the effort parameter" } }));
-      }
-      const usage = { input_tokens: 2100, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
-      sse(res, [
-        { type: "message_start", message: { id: "msg_test", type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, stop_sequence: null, usage } },
-        { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: answer } },
-        { type: "content_block_stop", index: 0 },
-        { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 1800, output_tokens_details: { thinking_tokens: 900 } } },
-        { type: "message_stop" },
-      ]);
-    });
-  });
-  return new Promise((resolve) => srv.listen(0, "127.0.0.1", () => resolve({ srv, seen, url: `http://127.0.0.1:${srv.address().port}` })));
-}
+import { fakeClaudeApi } from "./helpers.js";
 
 test("API mode: exact tokens, effort sent, and a model that rejects effort does not crash the run", async () => {
   const { renderAnswer } = await import("../src/scorer.js");
