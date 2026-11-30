@@ -185,6 +185,8 @@ Looks through every file that would be uploaded for anything that looks like an 
 ## Limits to know about
 
 - The standard task is easy for current models. In the author's run every Claude setup scored 10 of 10 on it, so the comparison came down to cost alone. That is still the answer to "what's the cheapest setup that gets it right". Switch on the Hard task to see where setups start to miss.
+- The hard task is harder, not hard enough to rank every model. In the author's run it caught one setup of six slipping (Sonnet 5.5 at medium, 22 of 30) and the other five stayed perfect. Read it as a pass or fail gate plus a price comparison.
+- An effort level is not the same amount of thinking on every model. In the author's hard run, Haiku 5.5 at medium used about 20,000 thinking tokens and Sonnet 5.5 and Opus 5.5 at medium about 8,000. Compare setups by score and cost, not by the name of the level.
 - Three runs give a range, not a guarantee. Results swing between sessions.
 - Meter mode on Windows has not been tested yet by the author. API mode and Meter mode were checked on Linux.
 - Gemini support was built from Google's documentation and checked against a stand-in server that copies the documented request and reply. It has not yet been run against the live Gemini API by the author. If Google's reply differs from its documentation, the row will show the error it got.

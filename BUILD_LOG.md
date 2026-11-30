@@ -109,6 +109,7 @@ How it is switched: a Hard task switch, off by default, in the dashboard and in 
 The standard task was not touched. Its files are byte-for-byte the same and a test now pins its fingerprint (27216164f780), so results already recorded stay valid.
 The handoff package carries both tasks. The outside agent writes which one it ran in `run_info.json`; the grader picks the matching answer key, and Import does the same by the task's fingerprint.
 Before building the switch, the hard task was tried once on three cheap setups to see that it can produce a miss at all. One of the three did (Sonnet 5.5 at medium, 6 of 10: one leaf count wrong, which also broke the three totals that include it).
+What the full hard run showed (2026-11-30, 18 runs on the owner's plan): five of the six setups still scored 30 of 30. Sonnet 5.5 at medium scored 22 of 30 (10, 6, 6): it over-counted leaves by one in one to three groups, which also breaks the totals built on them. So the hard task does find a setup that slips, but it does not rank the other five apart on quality. Cost per passing item: Haiku 5.5 medium $0.0011, Haiku max $0.0037, Sonnet medium $0.0129, Opus medium $0.0214, Fable 5.2 high $0.0637, Opus max $0.1053. The cheapest setup was also perfect. Worth knowing when reading it: "medium" is not the same amount of thinking on every model. Haiku at medium spent about 20,000 thinking tokens on this task, Sonnet and Opus at medium about 8,000. Haiku got it right by thinking more, at a price per token low enough that it was still cheapest.
 
 ## Milestone checks (cost math)
 
@@ -126,6 +127,7 @@ Rule: before each milestone, recompute cost from raw token counts and compare wi
 | Gemini cost vs hand arithmetic (1,500 in, 400 answer + 1,200 thinking out, at $4 / $20) | 1 | $0.038000 | $0.038000 | 0.00% | Pass |
 | Imported handoff file, re-priced here | 9 | $0.207 | $0.207 | 0.00% | Pass |
 | Real Meter mode run, all six Claude setups, standard task (2026-11-30) | 18 | $1.2071 | $1.2071 | 0.00% | Pass. Claude Code's own figures add to the same total |
+| Real Meter mode run, all six Claude setups, hard task (2026-11-30) | 18 | $6.1408 | $6.1408 | 0.00% | Pass. Claude Code's own figures add to the same total |
 
 The math reconciled on the first try at every milestone, so no fix and no step-up to xhigh was needed.
 
@@ -136,6 +138,7 @@ Tested:
 - One real run through Claude Code: Haiku 5.5 at medium, scored 10 of 10, cost matched Claude Code's figure to the cent.
 - The meter guard, live.
 - The full six-setup Claude matrix on real models, in Meter mode on the owner's plan, standard task (2026-11-30, 18 runs). Every setup scored 30 of 30. Cost per passing item ran from $0.00024 (Haiku 5.5 at medium) to $0.0170 (Opus 5.5 at max), a 72 times spread for the same score. The plan meter read 3% before and after.
+- The same six setups on the hard task (2026-11-30, 18 runs): 172 of 180 checks passed. Sonnet 5.5 at medium was the only setup that missed (22 of 30). $6.14 at list prices; the plan meter went from 3% to 4%.
 - API mode's request shape, token reading, cost, and the effort-rejected path, against a stand-in server that speaks the Claude API's streaming format.
 
 - The handoff package, run from outside the repo with made-up answers: graded, priced, and opened in the dashboard.
