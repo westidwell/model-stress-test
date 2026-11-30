@@ -132,7 +132,7 @@ Tested:
 - The dashboard in a real browser: both key boxes, Gemini levels on Gemini rows, the start checks, and Import with a good file and a bad file.
 
 Not tested:
-- Gemini API mode against the live Gemini API. No Google key was available in the build environment, and Google's API address is not reachable from it. The first real Gemini run happens when the owner pastes a Google key.
+- A full Gemini run against the live Gemini API. No Google key was available in the build environment. The live API was reached without a key on 2026-11-30 to see its real error replies: a bad key comes back as HTTP 400 with the reason code API_KEY_INVALID (not 401 or 403), so the tool now reads that code, reports a rejected key in plain words, and does not retry.
 - The handoff package in a real Gemini harness. No Gemini model was called in the build.
 - API mode against the live Claude API. No API key was available in the build environment. The first real API run happens when the owner pastes a key.
 - The full six-setup matrix on real models. Held back so the build would not spend the owner's plan or money without a yes.

@@ -14,7 +14,10 @@ const DEFAULT_BASE = "https://generativelanguage.googleapis.com";
 // Reasons the API gives when it stops because it will not answer.
 const DECLINED = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]);
 
-function describe(status, message) {
+function describe(status, message, reason) {
+  // Seen on the live API (2026-11-30): a bad key comes back as HTTP 400 with the
+  // reason code API_KEY_INVALID, not as 401 or 403.
+  if (reason === "API_KEY_INVALID") return "The Gemini API key was rejected. Check the key and paste it again.";
   if (status === 400) return `The Gemini API did not accept the request: ${message}`;
   if (status === 401 || status === 403) return "The Gemini API key was rejected, or it is not allowed to use that model. Check the key and paste it again.";
   if (status === 404) return "The Gemini API does not know that model name.";
@@ -41,7 +44,11 @@ export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal
     const text = await res.text();
     let data = null;
     try { data = JSON.parse(text); } catch { /* not JSON */ }
-    if (!res.ok) return { httpStatus: res.status, fail: describe(res.status, data?.error?.message || text.slice(0, 200)) };
+    if (!res.ok) {
+      // Google puts a short machine-readable reason code in the error details.
+      const reason = (data?.error?.details || []).find((d) => typeof d?.reason === "string")?.reason || null;
+      return { httpStatus: res.status, reason, fail: describe(res.status, data?.error?.message || text.slice(0, 200), reason) };
+    }
     if (!data) return { fail: "The Gemini API sent back something that could not be read." };
     return { data };
   };
@@ -49,7 +56,7 @@ export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal
   let effortApplied = true;
   let effortNote = null;
   let r = await send(true);
-  if (r.httpStatus === 400) {
+  if (r.httpStatus === 400 && r.reason !== "API_KEY_INVALID") {
     // Not accepted. The usual cause is a thinking level this model does not
     // have. Try once without it. If that works, the level was the problem.
     const second = await send(false);

@@ -111,7 +111,9 @@ test("Gemini API: request shape, token reading, thinking billed once, and each w
   const broken = await call("gemini-broken");
   assert.equal(broken.status, "error");
   assert.match(broken.error, /request is malformed/, "when it fails with and without the level, the real error is shown");
+  const before = fake.seen.length;
   assert.match((await call("gemini-4-argon", "low", "wrong-key")).error, /key was rejected/);
+  assert.equal(fake.seen.length, before + 1, "a bad key is not retried");
   fake.srv.close();
   assert.match((await call("gemini-4-argon")).error, /Could not reach the Gemini API/);
 });

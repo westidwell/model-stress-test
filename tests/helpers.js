@@ -51,7 +51,8 @@ export function fakeGeminiApi({ answer, key = "g-test-key" }) {
       const model = decodeURIComponent(m[1]);
       const body = JSON.parse(raw);
       seen.push({ model, key: req.headers["x-goog-api-key"], body });
-      if (req.headers["x-goog-api-key"] !== key) return reply(403, { error: { code: 403, message: "API key not valid", status: "PERMISSION_DENIED" } });
+      // Copied from the live API's reply to a bad key (2026-11-30): HTTP 400 with a reason code.
+      if (req.headers["x-goog-api-key"] !== key) return reply(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "API_KEY_INVALID", domain: "googleapis.com" }] } });
       const level = body.generationConfig?.thinkingConfig?.thinkingLevel;
       if (model === "gemini-nope") return reply(404, { error: { code: 404, message: "models/gemini-nope is not found", status: "NOT_FOUND" } });
       if (model === "gemini-3.8-flash" && level === "minimal") return reply(400, { error: { code: 400, message: "thinking level minimal is not supported by this model", status: "INVALID_ARGUMENT" } });
