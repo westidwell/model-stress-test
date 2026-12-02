@@ -15,7 +15,30 @@
 // Seen on the live API (2026-12-02): 503 "This model is currently experiencing
 // high demand" on several runs in a row. The retry is noted on the run.
 
+import http from "node:http";
+import https from "node:https";
+
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com";
+// A long thinking run can take more than five minutes before Google sends
+// its first byte. Node's built-in fetch gives up at exactly 300 seconds
+// (seen live 2026-12-02: three high-thinking runs cut off at 301 s), so the
+// call is made with Node's own https module and a 20-minute limit instead.
+const CALL_LIMIT_MS = 20 * 60 * 1000;
+
+function post(url, headers, body, signal) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const req = (u.protocol === "http:" ? http : https).request(u, { method: "POST", headers: { ...headers, "content-length": Buffer.byteLength(body) }, signal }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300, text: Buffer.concat(chunks).toString("utf8") }));
+      res.on("error", reject);
+    });
+    req.setTimeout(CALL_LIMIT_MS, () => req.destroy(new Error("timed out")));
+    req.on("error", reject);
+    req.end(body);
+  });
+}
 // Reasons the API gives when it stops because it will not answer.
 const DECLINED = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]);
 
@@ -56,12 +79,12 @@ export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal
     const body = withEffort ? { ...base, generationConfig: { thinkingConfig: { thinkingLevel: effort } } } : base;
     let res;
     try {
-      res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": apiKey }, body: JSON.stringify(body), signal });
+      res = await post(url, { "content-type": "application/json", "x-goog-api-key": apiKey }, JSON.stringify(body), signal);
     } catch (e) {
       if (signal?.aborted) return { fail: "Stopped." };
       return { fail: "Could not reach the Gemini API. Check the internet connection." };
     }
-    const text = await res.text();
+    const text = res.text;
     let data = null;
     try { data = JSON.parse(text); } catch { /* not JSON */ }
     if (!res.ok) {
