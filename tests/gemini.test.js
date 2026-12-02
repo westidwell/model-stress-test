@@ -117,6 +117,9 @@ test("Gemini API: request shape, token reading, thinking billed once, and each w
   assert.equal(down.status, "error");
   assert.match(down.error, /Gemini API error 503: This model is currently experiencing high demand.*Tried 3 times/);
   assert.equal(fake.seen.filter((x) => x.model === "gemini-down").length, 3, "never more than two extra tries");
+  const paid = await call("gemini-paid");
+  assert.match(paid.error, /no free quota on this key. Turn on billing/);
+  assert.equal(fake.seen.filter((x) => x.model === "gemini-paid").length, 1, "no point waiting: a zero free quota is not retried");
   const broken = await call("gemini-broken");
   assert.equal(broken.status, "error");
   assert.match(broken.error, /request is malformed/, "when it fails with and without the level, the real error is shown");

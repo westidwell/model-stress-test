@@ -56,6 +56,8 @@ export function fakeGeminiApi({ answer, key = "g-test-key" }) {
       const level = body.generationConfig?.thinkingConfig?.thinkingLevel;
       // Copied from the live API's busy reply (2026-12-02). gemini-busy is busy twice, then answers.
       const busy = { error: { code: 503, message: "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.", status: "UNAVAILABLE" } };
+      // Copied from the live API (2026-12-02): a model with no free quota on a key without billing.
+      if (model === "gemini-paid") return reply(429, { error: { code: 429, message: "You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-paid", status: "RESOURCE_EXHAUSTED" } });
       if (model === "gemini-down") return reply(503, busy);
       if (model === "gemini-busy" && seen.filter((x) => x.model === model).length <= 2) return reply(503, busy);
       if (model === "gemini-busy") return reply(200, { candidates: [{ content: { parts: [{ text: answer }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 } });

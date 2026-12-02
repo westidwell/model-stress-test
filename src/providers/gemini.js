@@ -19,6 +19,8 @@ const DEFAULT_BASE = "https://generativelanguage.googleapis.com";
 // Reasons the API gives when it stops because it will not answer.
 const DECLINED = new Set(["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"]);
 
+const noFreeQuota = (message) => /free_tier[\w]*,\s*limit:\s*0\b/.test(String(message));
+
 function describe(status, message, reason) {
   // Seen on the live API (2026-11-30): a bad key comes back as HTTP 400 with the
   // reason code API_KEY_INVALID, not as 401 or 403.
@@ -28,6 +30,9 @@ function describe(status, message, reason) {
   // Seen live (2026-12-02): a model still listed by the API can answer 404
   // "no longer available to new users", with the replacement in the message.
   if (status === 404) return `The Gemini API does not know that model name, or it is closed to this key. Google says: ${message}`.trim();
+  // Seen live (2026-12-02): a model with no free quota answers 429 with
+  // "generate_content_free_tier_requests, limit: 0". Waiting will not help.
+  if (status === 429 && noFreeQuota(message)) return "This model has no free quota on this key. Turn on billing for the key in Google AI Studio to run it.";
   if (status === 429) return "Rate limited by the Gemini API, or the key's quota is used up. Wait a minute and run again.";
   return `Gemini API error ${status}: ${message}`.trim();
 }
@@ -62,7 +67,8 @@ export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal
     if (!res.ok) {
       // Google puts a short machine-readable reason code in the error details.
       const reason = (data?.error?.details || []).find((d) => typeof d?.reason === "string")?.reason || null;
-      return { httpStatus: res.status, reason, fail: describe(res.status, data?.error?.message || text.slice(0, 200), reason) };
+      const message = data?.error?.message || text.slice(0, 200);
+      return { httpStatus: res.status, reason, noFreeQuota: res.status === 429 && noFreeQuota(message), fail: describe(res.status, message, reason) };
     }
     if (!data) return { fail: "The Gemini API sent back something that could not be read." };
     return { data };
@@ -70,7 +76,7 @@ export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal
   const send = async (withEffort) => {
     let r = await sendOnce(withEffort);
     for (const wait of retryWaitsMs) {
-      if (!BUSY.has(r.httpStatus) || signal?.aborted) break;
+      if (!BUSY.has(r.httpStatus) || r.noFreeQuota || signal?.aborted) break;
       await sleep(wait, signal);
       if (signal?.aborted) return { fail: "Stopped." };
       retries += 1;
