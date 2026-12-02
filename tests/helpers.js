@@ -54,6 +54,11 @@ export function fakeGeminiApi({ answer, key = "g-test-key" }) {
       // Copied from the live API's reply to a bad key (2026-11-30): HTTP 400 with a reason code.
       if (req.headers["x-goog-api-key"] !== key) return reply(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "API_KEY_INVALID", domain: "googleapis.com" }] } });
       const level = body.generationConfig?.thinkingConfig?.thinkingLevel;
+      // Copied from the live API's busy reply (2026-12-02). gemini-busy is busy twice, then answers.
+      const busy = { error: { code: 503, message: "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.", status: "UNAVAILABLE" } };
+      if (model === "gemini-down") return reply(503, busy);
+      if (model === "gemini-busy" && seen.filter((x) => x.model === model).length <= 2) return reply(503, busy);
+      if (model === "gemini-busy") return reply(200, { candidates: [{ content: { parts: [{ text: answer }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 } });
       if (model === "gemini-nope") return reply(404, { error: { code: 404, message: "models/gemini-nope is not found", status: "NOT_FOUND" } });
       if (model === "gemini-3.8-flash" && level === "minimal") return reply(400, { error: { code: 400, message: "thinking level minimal is not supported by this model", status: "INVALID_ARGUMENT" } });
       if (model === "gemini-broken") return reply(400, { error: { code: 400, message: "request is malformed", status: "INVALID_ARGUMENT" } });

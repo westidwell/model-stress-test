@@ -68,7 +68,7 @@ test("a price change with a start date takes over on that date", () => {
 
 test("Gemini API: request shape, token reading, thinking billed once, and each way a run can end", async () => {
   const fake = await fakeGeminiApi({ answer });
-  const call = (model, effort = "medium", apiKey = "g-test-key") => runGemini({ apiKey, baseURL: fake.url, model, effort, prompt: "the task" });
+  const call = (model, effort = "medium", apiKey = "g-test-key") => runGemini({ apiKey, baseURL: fake.url, model, effort, prompt: "the task", retryWaitsMs: [1, 1] });
 
   // Normal run: thinking is reported apart from the answer and both are billed as output.
   const argon = await call("gemini-4-argon", "high");
@@ -108,6 +108,15 @@ test("Gemini API: request shape, token reading, thinking billed once, and each w
   const missing = await call("gemini-nope");
   assert.equal(missing.status, "error");
   assert.match(missing.error, /does not know that model/);
+  assert.match(missing.error, /Google says: models\/gemini-nope is not found/, "Google's own reason is shown, since it can name a replacement");
+  // Busy server: waited and tried again, the way the Claude library does, and noted.
+  const busy = await call("gemini-busy");
+  assert.equal(busy.status, "ok");
+  assert.match(busy.effortNote, /server was busy; tried again 2 times/);
+  const down = await call("gemini-down");
+  assert.equal(down.status, "error");
+  assert.match(down.error, /Gemini API error 503: This model is currently experiencing high demand.*Tried 3 times/);
+  assert.equal(fake.seen.filter((x) => x.model === "gemini-down").length, 3, "never more than two extra tries");
   const broken = await call("gemini-broken");
   assert.equal(broken.status, "error");
   assert.match(broken.error, /request is malformed/, "when it fails with and without the level, the real error is shown");

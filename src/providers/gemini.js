@@ -9,6 +9,11 @@
 //
 // As with Claude, there is no fallback to another model. A failed or declined
 // run is recorded as failed.
+//
+// Busy-server replies (429, 500, 503) are tried again up to two more times
+// after a short wait, the same as the Claude library does for Claude rows.
+// Seen on the live API (2026-12-02): 503 "This model is currently experiencing
+// high demand" on several runs in a row. The retry is noted on the run.
 
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com";
 // Reasons the API gives when it stops because it will not answer.
@@ -20,19 +25,29 @@ function describe(status, message, reason) {
   if (reason === "API_KEY_INVALID") return "The Gemini API key was rejected. Check the key and paste it again.";
   if (status === 400) return `The Gemini API did not accept the request: ${message}`;
   if (status === 401 || status === 403) return "The Gemini API key was rejected, or it is not allowed to use that model. Check the key and paste it again.";
-  if (status === 404) return "The Gemini API does not know that model name.";
+  // Seen live (2026-12-02): a model still listed by the API can answer 404
+  // "no longer available to new users", with the replacement in the message.
+  if (status === 404) return `The Gemini API does not know that model name, or it is closed to this key. Google says: ${message}`.trim();
   if (status === 429) return "Rate limited by the Gemini API, or the key's quota is used up. Wait a minute and run again.";
   return `Gemini API error ${status}: ${message}`.trim();
 }
 
-export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal }) {
+const BUSY = new Set([429, 500, 503]);
+const DEFAULT_WAITS_MS = [10_000, 30_000];
+const sleep = (ms, signal) => new Promise((resolve) => {
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener?.("abort", () => { clearTimeout(t); resolve(); }, { once: true });
+});
+
+export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal, retryWaitsMs = DEFAULT_WAITS_MS }) {
   const name = String(model).replace(/^models\//, "");
   const url = `${(baseURL || DEFAULT_BASE).replace(/\/$/, "")}/v1beta/models/${encodeURIComponent(name)}:generateContent`;
   // Sampling settings and an output limit are left out on purpose: Google's
   // guidance for its current models is not to send them.
   const base = { contents: [{ parts: [{ text: prompt }] }] };
 
-  const send = async (withEffort) => {
+  let retries = 0;
+  const sendOnce = async (withEffort) => {
     const body = withEffort ? { ...base, generationConfig: { thinkingConfig: { thinkingLevel: effort } } } : base;
     let res;
     try {
@@ -52,6 +67,17 @@ export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal
     if (!data) return { fail: "The Gemini API sent back something that could not be read." };
     return { data };
   };
+  const send = async (withEffort) => {
+    let r = await sendOnce(withEffort);
+    for (const wait of retryWaitsMs) {
+      if (!BUSY.has(r.httpStatus) || signal?.aborted) break;
+      await sleep(wait, signal);
+      if (signal?.aborted) return { fail: "Stopped." };
+      retries += 1;
+      r = await sendOnce(withEffort);
+    }
+    return r;
+  };
 
   let effortApplied = true;
   let effortNote = null;
@@ -65,7 +91,8 @@ export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal
     effortApplied = false;
     effortNote = "effort not supported: ran at the model's default";
   }
-  if (r.fail) return { status: "error", error: r.fail };
+  const retryNote = retries ? `server was busy; tried again ${retries} time${retries > 1 ? "s" : ""}` : null;
+  if (r.fail) return { status: "error", error: retries ? `${r.fail} (Tried ${retries + 1} times.)` : r.fail };
 
   const data = r.data;
   const cand = data.candidates?.[0];
@@ -103,7 +130,7 @@ export async function runGemini({ apiKey, baseURL, model, effort, prompt, signal
   }
   return {
     status, output, stopReason: reason, effortApplied,
-    effortNote: [effortNote, usageNote].filter(Boolean).join("; ") || null,
+    effortNote: [effortNote, usageNote, retryNote].filter(Boolean).join("; ") || null,
     servedModel: data.modelVersion || null,
     ...(usage ? { usage } : {}),
   };
